@@ -19,8 +19,6 @@ input,select{font:inherit;padding:6px;text-align:center}
 input{width:120px;text-transform:uppercase}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 #cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#fff;box-shadow:0 0 0 1px #000}
-#brkBar{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);width:46px;height:5px;background:rgba(0,0,0,.6);border:1px solid #000;display:none}
-#brkFill{height:100%;width:0;background:#7ef05c}
 #hot{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
 .slot{width:46px;height:46px;background:rgba(0,0,0,.55);border:2px solid #444;position:relative;display:flex;align-items:center;justify-content:center}
 .slot.sel{border-color:#fff;background:rgba(255,255,255,.14)}
@@ -41,12 +39,12 @@ input{width:120px;text-transform:uppercase}
 
 /* Controles exclusivos para Celular */
 #touchControls{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
-.padGrid{position:absolute;left:14px;bottom:68px;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px;pointer-events:auto}
-.tbtn{background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:8px;font:bold 14px monospace;display:flex;align-items:center;justify-content:center;margin:0;padding:0;text-shadow:1px 1px #000}
+.padGrid{position:absolute;left:14px;bottom:68px;display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:4px;pointer-events:auto}
+.tbtn{background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:8px;font:bold 12px monospace;display:flex;align-items:center;justify-content:center;margin:0;padding:0;text-shadow:1px 1px #000}
 .tbtn:active,.tbtn.active{background:rgba(255,255,255,.28);border-color:#fff}
 .moveRightCluster{position:absolute;right:14px;bottom:68px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:auto}
+.jumpBigBtn{width:68px;height:54px;font-size:12px}
 .actionRow{display:flex;gap:8px}
-.actBtn{width:58px;height:52px;font-size:12px}
 .topTouchBar{position:absolute;top:32px;right:10px;display:flex;gap:6px;pointer-events:auto}
 .miniBtn{width:auto;height:34px;padding:0 10px;font-size:11px;margin:0}
 </style>
@@ -75,11 +73,10 @@ input{width:120px;text-transform:uppercase}
 
 <div id="hud">
 <div id="cross"></div>
-<div id="brkBar"><div id="brkFill"></div></div>
 <div id="msg"></div>
 <div id="info"></div>
 <div id="pcTutorial">
-<b>Controles PC:</b> WASD andar · Espaço pular/subir · Shift correr/descer<br>
+<b>Controles PC:</b> WASD andar · Espaço pular/subir · Shift agachar/descer<br>
 Clique Esq quebrar/atacar · Clique Dir colocar/comer · Roda/1-9 hotbar · E inv · F5 câmera
 </div>
 <div id="stats"></div>
@@ -96,17 +93,14 @@ Clique Esq quebrar/atacar · Clique Dir colocar/comer · Roda/1-9 hotbar · E in
 <button class="tbtn" data-key="w">▲</button>
 <div></div>
 <button class="tbtn" data-key="a">◀</button>
-<button class="tbtn" id="jumpBtn">PULO</button>
+<button class="tbtn" id="crouchPadBtn" title="Agachar">AGACH</button>
 <button class="tbtn" data-key="d">▶</button>
 <div></div>
 <button class="tbtn" data-key="s">▼</button>
 <div></div>
 </div>
 <div class="moveRightCluster">
-<div class="actionRow">
-<button class="tbtn actBtn" id="atkBtn">QUEBRAR/<br>ATACK</button>
-<button class="tbtn actBtn" id="useBtn">COLOCAR/<br>USAR</button>
-</div>
+<button class="tbtn jumpBigBtn" id="jumpBtn">PULO</button>
 <div class="actionRow" id="creativeVertRow" style="display:none">
 <button class="tbtn miniBtn" data-key=" ">▲ SUBIR</button>
 <button class="tbtn miniBtn" data-key="shift">▼ DESCER</button>
@@ -182,7 +176,6 @@ function makeAtlas(){
  const t=new THREE.CanvasTexture(cv);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
 
-// -- makeSunPngTexture: gera textura PNG (via dataURL) do sol pixel art
 function makeSunPngTexture(){
  const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');
  g.clearRect(0,0,32,32);
@@ -200,11 +193,9 @@ function makeSunPngTexture(){
  return tex;
 }
 
-// -- makeHalfMoonPngTexture: gera textura PNG pixel art de meia-lua com formato e cor normais da lua
 function makeHalfMoonPngTexture(){
  const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
  g.clearRect(0,0,16,16);
- // meia-lua iluminada (formato arredondado no lado direito, borda reta/levemente curva na esquerda)
  const rows=[
   '.......######...',
   '.....########...',
@@ -226,16 +217,12 @@ function makeHalfMoonPngTexture(){
  for(let y=0;y<16;y++){
   for(let x=0;x<16;x++){
    if(rows[y][x]!=='#')continue;
-   // cor normal da lua: branco-prateado claro com leve sombreado na borda
    const edgeShade=(x===12||y===1||y===13);
    g.fillStyle=edgeShade?'#cfd5e0':'#eef2f7';
    g.fillRect(x,y,1,1);
   }
  }
- // crateras sutis em cinza lunar
- const craters=[
-  [7,4,2,2],[10,7,2,2],[6,9,2,1],[9,11,2,1]
- ];
+ const craters=[[7,4,2,2],[10,7,2,2],[6,9,2,1],[9,11,2,1]];
  for(const [cx,cy,w,h] of craters){
   g.fillStyle='#b6becb';
   g.fillRect(cx,cy,w,h);
@@ -263,16 +250,16 @@ const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,220);came
 const ambLight=new THREE.AmbientLight(0xffffff,.8);scene.add(ambLight);
 const sunLight=new THREE.DirectionalLight(0xffffff,.5);sunLight.position.set(1,2,1);scene.add(sunLight);
 
-// Sol e Lua meia-lua no céu
+// Sol e Lua meia-lua próximos e sem neblina
 const sunTex=makeSunPngTexture();
 const moonTex=makeHalfMoonPngTexture();
 const sunSprite=new THREE.Mesh(
- new THREE.PlaneGeometry(18,18),
- new THREE.MeshBasicMaterial({map:sunTex,transparent:true,depthWrite:false,side:THREE.DoubleSide})
+ new THREE.PlaneGeometry(13,13),
+ new THREE.MeshBasicMaterial({map:sunTex,transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide})
 );
 const moonSprite=new THREE.Mesh(
- new THREE.PlaneGeometry(16,16),
- new THREE.MeshBasicMaterial({map:moonTex,transparent:true,depthWrite:false,side:THREE.DoubleSide})
+ new THREE.PlaneGeometry(11,11),
+ new THREE.MeshBasicMaterial({map:moonTex,transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide})
 );
 scene.add(sunSprite,moonSprite);
 
@@ -286,6 +273,33 @@ const selBox=new THREE.LineSegments(
 );
 selBox.visible=false;
 scene.add(selBox);
+
+function createCrackOverlay(){
+ const g=new THREE.Group();
+ const lineMat=new THREE.LineBasicMaterial({color:0x121212,transparent:true,opacity:.85});
+ const pts=[
+  -.5,.504,-.5,  -.1,.504,-.1,  -.1,.504,-.1,   .25,.504,-.35,
+  -.1,.504,-.1,   .15,.504, .25,  -.1,.504,-.1,  -.35,.504, .2,
+  -.5,.5,.504,   -.1,.2,.504,   -.1,.2,.504,    .2,-.15,.504,
+  -.1,.2,.504,   -.35,-.25,.504, .2,-.15,.504,  .4,-.45,.504,
+  .504,.5,.5,     .504,.15,.1,   .504,.15,.1,    .504,-.2,.3,
+  .504,.15,.1,   .504,-.25,-.25,
+  -.504,.4,-.3,  -.504,.05,.05, -.504,.05,.05,  -.504,-.35,-.15,
+  .2,.45,-.504,  -.05,.1,-.504, -.05,.1,-.504,  -.3,-.3,-.504
+ ];
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+ const lines=new THREE.LineSegments(geo,lineMat);
+ const shell=new THREE.Mesh(
+  new THREE.BoxGeometry(1.012,1.012,1.012),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false})
+ );
+ g.add(shell,lines);
+ g.visible=false;
+ return{g,shell,lines};
+}
+const crackOverlay=createCrackOverlay();
+scene.add(crackOverlay.g);
 
 function createTexturedBlockGeometry(id,size=1){
  const f=B[id].f;
@@ -312,7 +326,7 @@ function createTexturedBlockGeometry(id,size=1){
  return g;
 }
 
-// cache de ícones 3D em canvas para inventário e hotbar
+// cache de ícones 3D em canvas para inventário e hotbar (usa o mesmo atlas sem alterar o mundo)
 const iconCache=new Map();
 let iconRenderer=null,iconScene=null,iconCam=null;
 function getBlockIcon3D(id){
@@ -341,38 +355,40 @@ function getBlockIcon3D(id){
  return out;
 }
 
-// mão 3D em primeira pessoa acoplada à câmera
+// mão/braço 3D melhor e deitado em primeira pessoa
 const handPivot=new THREE.Group();
-handPivot.position.set(.42,-.36,-.62);
-handPivot.rotation.set(.18,-.22,.06);
+handPivot.position.set(.46,-.34,-.56);
 camera.add(handPivot);
 scene.add(camera);
 
 const handSkinMat=new THREE.MeshLambertMaterial({color:0xecbe96});
 const handSleeveMat=new THREE.MeshLambertMaterial({color:0x18a8a8});
 const handArmGroup=new THREE.Group();
-const sleeveMesh=new THREE.Mesh(new THREE.BoxGeometry(.16,.24,.16),handSleeveMat);
-sleeveMesh.position.y=-.12;
-const fistMesh=new THREE.Mesh(new THREE.BoxGeometry(.15,.22,.15),handSkinMat);
-fistMesh.position.y=-.34;
-handArmGroup.add(sleeveMesh,fistMesh);
+handArmGroup.rotation.set(Math.PI*.44,.22,-Math.PI*.16);
+const sleevePart=new THREE.Mesh(new THREE.BoxGeometry(.15,.26,.15),handSleeveMat);
+sleevePart.position.set(0,.13,0);
+const forearmPart=new THREE.Mesh(new THREE.BoxGeometry(.14,.24,.14),handSkinMat);
+forearmPart.position.set(0,-.11,0);
+const knucklePart=new THREE.Mesh(new THREE.BoxGeometry(.145,.09,.145),handSkinMat);
+knucklePart.position.set(0,-.25,0);
+handArmGroup.add(sleevePart,forearmPart,knucklePart);
 handPivot.add(handArmGroup);
 
-const heldBlockMesh=new THREE.Mesh(createTexturedBlockGeometry(1,.28),blockMat);
-heldBlockMesh.position.set(-.04,-.12,-.08);
+const heldBlockMesh=new THREE.Mesh(createTexturedBlockGeometry(1,.27),blockMat);
+heldBlockMesh.position.set(-.05,-.12,-.1);
 heldBlockMesh.rotation.set(.25,.55,0);
 heldBlockMesh.visible=false;
 handPivot.add(heldBlockMesh);
 
 let swingTime=0,lastHeldId=null;
-function triggerHandSwing(){swingTime=.24}
+function triggerHandSwing(){swingTime=.22}
 function syncHeldBlock3D(){
  const s=P.hot[P.sel];
  const blockId=s&&B[s.id]?s.id:null;
  handArmGroup.visible=!blockId;
  if(blockId!==lastHeldId){
   if(heldBlockMesh.geometry)heldBlockMesh.geometry.dispose();
-  if(blockId)heldBlockMesh.geometry=createTexturedBlockGeometry(blockId,.28);
+  if(blockId)heldBlockMesh.geometry=createTexturedBlockGeometry(blockId,.27);
   lastHeldId=blockId;
  }
  heldBlockMesh.visible=!!blockId;
@@ -520,23 +536,33 @@ function makeRig(){
  const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[sk,sk,hr,sk,fc,sk]);head.position.y=.25;neck.add(head);
  const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.25),shirt);body.position.y=1.125;g.add(body);
  const part=(x,y,mat)=>{const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.75,.25),mat);m.position.y=-.375;p.add(m);g.add(p);return p};
- return{g,neck,la:part(-.375,1.5,shirt),ra:part(.375,1.5,shirt),ll:part(-.125,.75,pants),rl:part(.125,.75,pants)};
+ return{g,neck,body,la:part(-.375,1.5,shirt),ra:part(.375,1.5,shirt),ll:part(-.125,.75,pants),rl:part(.125,.75,pants)};
 }
-function poseRig(r,x,y,z,by,hy,hp,wk,ph){
+function poseRig(r,x,y,z,by,hy,hp,wk,ph,cr){
  r.g.position.set(x,y,z);r.g.rotation.y=by+Math.PI;
- r.neck.rotation.x=-hp;r.neck.rotation.y=hy;
+ const crouchDrop=cr?.18:0;
+ r.body.position.y=1.125-crouchDrop*.6;
+ r.body.rotation.x=cr?.36:0;
+ r.neck.position.set(0,1.5-crouchDrop,cr?.14:0);
+ r.neck.rotation.x=-hp+(cr?.22:0);
+ r.neck.rotation.y=hy;
+ r.la.position.y=1.5-crouchDrop;
+ r.ra.position.y=1.5-crouchDrop;
  const sw=wk?Math.sin(ph)*.8:0;
- r.ll.rotation.x=sw;r.rl.rotation.x=-sw;r.la.rotation.x=-sw;r.ra.rotation.x=sw;
+ r.ll.rotation.x=(cr?-.42:0)+sw;
+ r.rl.rotation.x=(cr?-.42:0)-sw;
+ r.la.rotation.x=-sw-(cr?.15:0);
+ r.ra.rotation.x=sw-(cr?.15:0);
 }
 function getO(id){
  let o=others.get(id);
- if(!o){const rig=makeRig();scene.add(rig.g);o={rig,x:0,y:0,z:0,tx:0,ty:0,tz:0,by:0,hy:0,hp:0,wk:false,ph:0,n:true};others.set(id,o)}
+ if(!o){const rig=makeRig();scene.add(rig.g);o={rig,x:0,y:0,z:0,tx:0,ty:0,tz:0,by:0,hy:0,hp:0,wk:false,ph:0,cr:false,n:true};others.set(id,o)}
  return o;
 }
 
 // jogador e ciclo celeste
-const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,walk:false,ph:0,hp:20,hunger:20,hot:[],sel:0};
-let deviceType='pc',mode='survival',playing=false,panelOpen=false,view3=false,hold=false,cdAtk=0,brk={k:'',p:0},netT=0,mobT=0,msgT=0;
+const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,walk:false,crouch:false,crouchAmt:0,ph:0,hp:20,hunger:20,hot:[],sel:0};
+let deviceType='pc',mode='survival',playing=false,panelOpen=false,view3=false,hold=false,brk={k:'',p:0},netT=0,mobT=0,msgT=0;
 let skyClock=0,isNightPhase=false;
 let client=null,isHost=false,room='',topic='';
 const MY_ID='p'+Math.random().toString(36).slice(2,8);
@@ -545,20 +571,19 @@ const localRig=makeRig();scene.add(localRig.g);localRig.g.visible=false;
 const count=id=>P.hot.reduce((a,s)=>a+(s&&s.id===id?s.n:0),0);
 const hasPick=()=>count(15)>0;
 
-// -- updateSkyCycle: atualiza sol (põe em 7 min = 420s) e meia-lua (põe em 5 min = 300s), céu e luzes
 function updateSkyCycle(dt){
  skyClock+=dt;
  const totalCycle=DAY_SET_SEC+MOON_SET_SEC;
  const t=skyClock%totalCycle;
- const radius=120;
+ const radius=58;
 
  if(t<DAY_SET_SEC){
   isNightPhase=false;
-  const p=t/DAY_SET_SEC; // 0 -> 1 durante 7 minutos
-  const angle=Math.PI*(1-p); // nasce no horizonte e se põe no horizonte oposto
+  const p=t/DAY_SET_SEC;
+  const angle=Math.PI*(1-p);
   const sx=P.x+Math.cos(angle)*radius;
-  const sy=P.y+12+Math.sin(angle)*85;
-  const sz=P.z-55;
+  const sy=P.y+10+Math.sin(angle)*38;
+  const sz=P.z-28;
   sunSprite.visible=true;
   moonSprite.visible=false;
   sunSprite.position.set(sx,sy,sz);
@@ -573,11 +598,11 @@ function updateSkyCycle(dt){
   sunLight.intensity=.52-sunsetFactor*.2;
  }else{
   isNightPhase=true;
-  const nt=(t-DAY_SET_SEC)/MOON_SET_SEC; // 0 -> 1 durante 5 minutos
+  const nt=(t-DAY_SET_SEC)/MOON_SET_SEC;
   const angle=Math.PI*(1-nt);
   const mx=P.x+Math.cos(angle)*radius;
-  const my=P.y+12+Math.sin(angle)*85;
-  const mz=P.z-55;
+  const my=P.y+10+Math.sin(angle)*38;
+  const mz=P.z-28;
   sunSprite.visible=false;
   moonSprite.visible=true;
   moonSprite.position.set(mx,my,mz);
@@ -594,13 +619,15 @@ function updateSkyCycle(dt){
 }
 
 function hit(){
- const x0=Math.floor(P.x-.3),x1=Math.floor(P.x+.29),y0=Math.floor(P.y),y1=Math.floor(P.y+1.79),z0=Math.floor(P.z-.3),z1=Math.floor(P.z+.29);
+ const hBody=P.crouch?1.45:1.79;
+ const x0=Math.floor(P.x-.3),x1=Math.floor(P.x+.29),y0=Math.floor(P.y),y1=Math.floor(P.y+hBody),z0=Math.floor(P.z-.3),z1=Math.floor(P.z+.29);
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)if(getB(x,y,z))return true;
  return false;
 }
 function ray(){
+ const eyeY=P.y+(P.crouch?1.25:1.6);
  const s=Math.sin(P.yaw),c=Math.cos(P.yaw),cp=Math.cos(P.pitch);
- const dx=-s*cp,dy=Math.sin(P.pitch),dz=-c*cp,ox=P.x,oy=P.y+1.6,oz=P.z;
+ const dx=-s*cp,dy=Math.sin(P.pitch),dz=-c*cp,ox=P.x,oy=eyeY,oz=P.z;
  let x=Math.floor(ox),y=Math.floor(oy),z=Math.floor(oz),px=x,py=y,pz=z;
  const sx=dx>0?1:-1,sy=dy>0?1:-1,sz=dz>0?1:-1;
  const tdx=dx?Math.abs(1/dx):1e9,tdy=dy?Math.abs(1/dy):1e9,tdz=dz?Math.abs(1/dz):1e9;
@@ -614,13 +641,14 @@ function ray(){
  return null;
 }
 function mobInFront(){
+ const eyeY=P.y+(P.crouch?1.25:1.6);
  const fx=-Math.sin(P.yaw)*Math.cos(P.pitch),fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*Math.cos(P.pitch);
- const ex=P.x,ey=P.y+1.6,ez=P.z;let best=null,bd=4;
+ const ex=P.x,ey=eyeY,ez=P.z;let best=null,bd=4;
  for(const m of mobs.values()){const vx=m.x-ex,vy=m.y+.5-ey,vz=m.z-ez,d=Math.hypot(vx,vy,vz);if(d<bd&&(vx*fx+vy*fy+vz*fz)/d>.9){bd=d;best=m}}
  return best;
 }
 function hitMob(m){
- if(cdAtk>0)return;cdAtk=.45;triggerHandSwing();
+ triggerHandSwing();
  const dmg=mode==='creative'?99:P.hot.some(s=>s&&s.id===17)?5:P.hot.some(s=>s&&s.id===16)?3:1;
  m.hp-=dmg;m.hitT=.18;
  if(m.hp<=0){killMob(m,true);if(mode==='survival'){const [id,n]={cow:[14,2],pig:[14,1],sheep:[13,1]}[m.kind];addItem(id,n)}}
@@ -689,7 +717,6 @@ function renderHot(){
 function msg(t){$('msg').textContent=t;msgT=2.5}
 function status(t){$('status').textContent=t}
 
-// seleção de dispositivo e visibilidade dos controles
 function applyDeviceModeUI(){
  const isMobile=deviceType==='mobile';
  $('pcTutorial').style.display=(playing&&!isMobile)?'block':'none';
@@ -709,12 +736,14 @@ function backToDeviceGate(){
 
 // física e atualização
 function update(dt){
- cdAtk=Math.max(0,cdAtk-dt);
  if(swingTime>0)swingTime=Math.max(0,swingTime-dt);
  if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
  updateSkyCycle(dt);
 
- const sp=mode==='creative'?5.5:keys['shift']?2:4.3;
+ P.crouch=mode==='survival'&&!!keys['shift'];
+ P.crouchAmt+=( (P.crouch?1:0) - P.crouchAmt )*Math.min(1,dt*14);
+
+ const sp=mode==='creative'?5.5:P.crouch?2.1:4.3;
  let ix=(keys['w']?1:0)-(keys['s']?1:0),iz=(keys['d']?1:0)-(keys['a']?1:0);
  if(ix&&iz){ix*=.7071;iz*=.7071}
  const s=Math.sin(P.yaw),c=Math.cos(P.yaw);
@@ -728,7 +757,7 @@ function update(dt){
  P.z+=mz;if(hit())P.z-=mz;
  const dy=P.vy*dt;P.y+=dy;
  if(hit()){if(dy<0)P.g=true;P.y-=dy;P.vy=0}
- if(P.walk){P.body=lerpA(P.body,Math.atan2(-dirX,-dirZ),Math.min(1,dt*10));P.ph+=dt*9}
+ if(P.walk){P.body=lerpA(P.body,Math.atan2(-dirX,-dirZ),Math.min(1,dt*10));P.ph+=dt*(P.crouch?6:9)}
  else if(Math.abs(norm(P.yaw-P.body))>1)P.body=lerpA(P.body,P.yaw,Math.min(1,dt*6));
  if(mode==='survival'){
   P.hunger=Math.max(0,P.hunger-dt/40);
@@ -744,47 +773,60 @@ function update(dt){
   selBox.visible=false;
  }
 
- const brkBar=$('brkBar'),brkFill=$('brkFill');
+ // animação de rachadura 3D ao segurar para quebrar bloco na sobrevivência
+ crackOverlay.g.visible=false;
  if(hold&&mode==='survival'&&!mobInFront()){
   const id=target?getB(target.x,target.y,target.z):0;
   if(id){
    const k=target.x+','+target.y+','+target.z;if(k!==brk.k){brk.k=k;brk.p=0}
-   if(B[id].p&&!hasPick()){msg('Precisa de picareta!');brkBar.style.display='none'}
+   if(B[id].p&&!hasPick()){msg('Precisa de picareta!')}
    else{
     brk.p+=dt;
+    if(swingTime<=.04)triggerHandSwing();
     const req=B[id].h*1.5;
-    brkBar.style.display='block';
-    brkFill.style.width=Math.min(100,(brk.p/req)*100)+'%';
-    if(brk.p>=req){brkBlock(target);brk.p=0;brk.k='';brkBar.style.display='none'}
+    const ratio=Math.min(1,brk.p/req);
+    crackOverlay.g.visible=true;
+    crackOverlay.g.position.set(target.x+.5,target.y+.5,target.z+.5);
+    crackOverlay.shell.material.opacity=ratio*.38;
+    const sc=1+ratio*.015;
+    crackOverlay.lines.scale.set(sc,sc,sc);
+    if(brk.p>=req){brkBlock(target);brk.p=0;brk.k='';crackOverlay.g.visible=false}
    }
-  }else{brk.p=0;brkBar.style.display='none'}
- }else{brk.p=0;brkBar.style.display='none'}
+  }else{brk.p=0}
+ }else{brk.p=0}
 
  updChunks();updMobs(dt);
  for(const o of others.values()){
   o.x+=(o.tx-o.x)*Math.min(1,dt*10);o.y+=(o.ty-o.y)*Math.min(1,dt*10);o.z+=(o.tz-o.z)*Math.min(1,dt*10);
   if(o.wk)o.ph+=dt*9;
-  poseRig(o.rig,o.x,o.y,o.z,o.by,o.hy,o.hp,o.wk,o.ph);
+  poseRig(o.rig,o.x,o.y,o.z,o.by,o.hy,o.hp,o.wk,o.ph,o.cr);
  }
- poseRig(localRig,P.x,P.y,P.z,P.body,norm(P.yaw-P.body),P.pitch,P.walk,P.ph);
+ poseRig(localRig,P.x,P.y,P.z,P.body,norm(P.yaw-P.body),P.pitch,P.walk,P.ph,P.crouch);
  localRig.g.visible=view3;
 
- const bobX=P.walk?Math.cos(P.ph*.5)*.025:0;
- const bobY=P.walk?Math.abs(Math.sin(P.ph))*.025:Math.sin(performance.now()*.003)*.006;
- const swProg=swingTime>0?Math.sin((1-swingTime/.24)*Math.PI):0;
+ const bobX=P.walk?Math.cos(P.ph*.5)*.022:0;
+ const bobY=P.walk?Math.abs(Math.sin(P.ph))*.024:Math.sin(performance.now()*.003)*.005;
+ const swProg=swingTime>0?Math.sin((1-swingTime/.22)*Math.PI):0;
  handPivot.visible=!view3;
- handPivot.position.set(.42+bobX-swProg*.16,-.36-bobY+swProg*.08,-.62-swProg*.18);
- handPivot.rotation.set(.18-swProg*.7,-.22+swProg*.35,.06+swProg*.25);
+ handPivot.position.set(.46+bobX-swProg*.18,-.34-bobY+swProg*.06-P.crouchAmt*.04,-.56-swProg*.16);
+ handPivot.rotation.set(-swProg*.58,swProg*.32,swProg*.2);
 
- if(view3){camera.position.set(P.x+Math.sin(P.yaw)*4,P.y+2.2,P.z+Math.cos(P.yaw)*4);camera.lookAt(P.x,P.y+1.5,P.z)}
- else{camera.position.set(P.x,P.y+1.6,P.z);camera.rotation.set(P.pitch,P.yaw,0)}
+ const eyeOffset=1.6-P.crouchAmt*.35;
+ if(view3){
+  camera.position.set(P.x+Math.sin(P.yaw)*4,P.y+2.2-P.crouchAmt*.25,P.z+Math.cos(P.yaw)*4);
+  camera.lookAt(P.x,P.y+1.45-P.crouchAmt*.25,P.z);
+ }else{
+  camera.position.set(P.x,P.y+eyeOffset,P.z);
+  camera.rotation.set(P.pitch,P.yaw,0);
+ }
  if(client){
   netT+=dt;mobT+=dt;
-  if(netT>.06){netT=0;send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0})}
+  if(netT>.06){netT=0;send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0})}
   if(isHost&&mobT>.2){mobT=0;send({t:'mobs',m:[...mobs.values()].slice(0,120).map(m=>[m.k,+m.x.toFixed(2),+m.z.toFixed(2),+m.r.toFixed(2)])})}
  }
  const phaseTxt=isNightPhase?'Lua':'Sol';
- $('stats').textContent=mode==='survival'?`❤ ${Math.ceil(P.hp)}   🍗 ${Math.ceil(P.hunger)}   ${phaseTxt}`:`CRIATIVO · ${phaseTxt}`;
+ const crTxt=P.crouch?' · Agachado':'';
+ $('stats').textContent=mode==='survival'?`❤ ${Math.ceil(P.hp)}   🍗 ${Math.ceil(P.hunger)}   ${phaseTxt}${crTxt}`:`CRIATIVO · ${phaseTxt}${crTxt}`;
  $('info').textContent=`${room?'Sala '+room+' · '+(others.size+1)+' jog.':'Um jogador'} | X ${Math.floor(P.x)} Y ${Math.floor(P.y)} Z ${Math.floor(P.z)} | ${deviceType==='mobile'?'Toque':'F5: câmera'}`;
 }
 let lastT=performance.now();
@@ -810,8 +852,8 @@ function connectMP(code,host){
 }
 function onNet(d){
  switch(d.t){
-  case 'join':send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0});if(isHost)send({t:'sync',mods:[...mods]});break;
-  case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
+  case 'join':send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0});if(isHost)send({t:'sync',mods:[...mods]});break;
+  case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
   case 'blk':setBlk(d.x,d.y,d.z,d.id,false);break;
   case 'sync':applyMods(d.mods);break;
   case 'mobs':if(!isHost)for(const [k,x,z,r] of d.m){const m=mobs.get(k);if(m){m.tx=x;m.tz=z;m.r=r}}break;
@@ -828,7 +870,7 @@ function start(m,code,host){
  if(client){client.end(true);client=null}
  for(const c of [...chunks.values()])unloadChunk(c);
  mods.clear();for(const o of others.values())scene.remove(o.rig.g);others.clear();
- P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.hp=20;P.hunger=20;P.sel=0;
+ P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.crouch=false;P.crouchAmt=0;P.hp=20;P.hunger=20;P.sel=0;
  skyClock=0;isNightPhase=false;updateSkyCycle(0);
  P.hot=m==='creative'?creativeHot():Array(9).fill(null);
  room='';if(code)connectMP(code,host);
@@ -933,6 +975,16 @@ document.querySelectorAll('#touchControls .tbtn[data-key]').forEach(btn=>{
  btn.addEventListener('touchend',up,{passive:false});
  btn.addEventListener('touchcancel',up,{passive:false});
 });
+
+// Botão de agachar no centro do D-Pad
+const crouchPadBtn=$('crouchPadBtn');
+crouchPadBtn.addEventListener('touchstart',(e)=>{
+ e.preventDefault();e.stopPropagation();
+ keys['shift']=!keys['shift'];
+ crouchPadBtn.classList.toggle('active',!!keys['shift']);
+},{passive:false});
+
+// Botão de PULO no lugar antigo da direita
 const jumpBtn=$('jumpBtn');
 jumpBtn.addEventListener('touchstart',(e)=>{
  e.preventDefault();e.stopPropagation();
@@ -940,32 +992,31 @@ jumpBtn.addEventListener('touchstart',(e)=>{
  setTimeout(()=>{keys[' ']=false;jumpBtn.classList.remove('active')},120);
 },{passive:false});
 
-const atkBtn=$('atkBtn');
-atkBtn.addEventListener('touchstart',(e)=>{
- e.preventDefault();e.stopPropagation();
- if(!playing||panelOpen)return;
- hold=true;atkBtn.classList.add('active');leftClick();
-},{passive:false});
-const stopAtk=(e)=>{e.preventDefault();e.stopPropagation();hold=false;atkBtn.classList.remove('active')};
-atkBtn.addEventListener('touchend',stopAtk,{passive:false});
-atkBtn.addEventListener('touchcancel',stopAtk,{passive:false});
-
-const useBtn=$('useBtn');
-useBtn.addEventListener('touchstart',(e)=>{
- e.preventDefault();e.stopPropagation();
- if(!playing||panelOpen)return;
- useBtn.classList.add('active');rightClick();
- setTimeout(()=>useBtn.classList.remove('active'),120);
-},{passive:false});
-
-// Arrastar a tela no celular para mover a câmera
-let camTouchId=null,lastTX=0,lastTY=0;
+// Toque na tela no celular: arrasta para olhar, segura para quebrar/atacar, toque curto para colocar/usar
+let camTouchId=null,lastTX=0,lastTY=0,touchStartX=0,touchStartY=0,touchStartTime=0,holdBreakTimer=null,didHoldBreak=false;
 cv.addEventListener('touchstart',(e)=>{
  if(!playing||panelOpen||deviceType!=='mobile')return;
  for(const t of e.changedTouches){
-  if(camTouchId===null){camTouchId=t.identifier;lastTX=t.clientX;lastTY=t.clientY;break}
+  if(camTouchId===null){
+   camTouchId=t.identifier;
+   lastTX=touchStartX=t.clientX;
+   lastTY=touchStartY=t.clientY;
+   touchStartTime=performance.now();
+   didHoldBreak=false;
+   clearTimeout(holdBreakTimer);
+   holdBreakTimer=setTimeout(()=>{
+    if(camTouchId===t.identifier&&playing&&!panelOpen){
+     didHoldBreak=true;
+     if(mobInFront()){hitMob(mobInFront())}
+     else if(mode==='creative'){const target=ray();if(target&&getB(target.x,target.y,target.z)){triggerHandSwing();setBlk(target.x,target.y,target.z,0,true)}}
+     else{hold=true}
+    }
+   },210);
+   break;
+  }
  }
 },{passive:true});
+
 cv.addEventListener('touchmove',(e)=>{
  if(!playing||panelOpen||deviceType!=='mobile'||camTouchId===null)return;
  for(const t of e.changedTouches){
@@ -974,12 +1025,31 @@ cv.addEventListener('touchmove',(e)=>{
    lastTX=t.clientX;lastTY=t.clientY;
    P.yaw-=dx*.005;
    P.pitch=clamp(P.pitch-dy*.005,-1.5,1.5);
+   if(Math.hypot(t.clientX-touchStartX,t.clientY-touchStartY)>14&&!didHoldBreak){
+    clearTimeout(holdBreakTimer);
+   }
    break;
   }
  }
 },{passive:true});
+
 const endCamTouch=(e)=>{
- for(const t of e.changedTouches)if(t.identifier===camTouchId)camTouchId=null;
+ for(const t of e.changedTouches){
+  if(t.identifier===camTouchId){
+   clearTimeout(holdBreakTimer);
+   const moved=Math.hypot(t.clientX-touchStartX,t.clientY-touchStartY);
+   const elapsed=performance.now()-touchStartTime;
+   if(!didHoldBreak&&moved<14&&elapsed<320&&playing&&!panelOpen){
+    const m=mobInFront();
+    if(m)hitMob(m);
+    else rightClick();
+   }
+   hold=false;
+   brk.p=0;
+   crackOverlay.g.visible=false;
+   camTouchId=null;
+  }
+ }
 };
 cv.addEventListener('touchend',endCamTouch,{passive:true});
 cv.addEventListener('touchcancel',endCamTouch,{passive:true});
