@@ -156,38 +156,39 @@ const B={
 14:{n:'Bancada',f:[15,16,10],h:1.2,c:'#a8743e',d:14}
 };
 const I={
-15:{n:'Picareta de pedra',c:'#9a9a9a'},
-16:{n:'Espada de pedra',c:'#b0b0b0'},
-17:{n:'Espada de ferro',c:'#e6e6e6'},
-18:{n:'Carvão',c:'#222'},
-19:{n:'Ferro',c:'#d8c2a0'},
-20:{n:'Graveto',c:'#9e6b38'},
-21:{n:'Tocha',c:'#ffbe3b'},
-22:{n:'Picareta de madeira',c:'#b8864b'},
-23:{n:'Cama',c:'#d63c3c'}
+15:{n:'Carne crua',c:'#c95f5f'},
+16:{n:'Picareta de pedra',c:'#9a9a9a'},
+17:{n:'Espada de pedra',c:'#b0b0b0'},
+18:{n:'Espada de ferro',c:'#e6e6e6'},
+19:{n:'Carvão',c:'#222'},
+20:{n:'Ferro',c:'#d8c2a0'},
+21:{n:'Graveto',c:'#9e6b38'},
+22:{n:'Tocha',c:'#ffbe3b'},
+23:{n:'Picareta de madeira',c:'#b8864b'},
+24:{n:'Cama',c:'#d63c3c'}
 };
 
 // -- receitas divididas entre inventário 2x2 e bancada (tableOnly: true) (ass: gemini)
 const RECIPES=[
 {n:'4 Tábuas (1 tronco)',need:{4:1},out:[9,4],tableOnly:false},
-{n:'4 Gravetos (2 tábuas)',need:{9:2},out:[20,4],tableOnly:false},
+{n:'4 Gravetos (2 tábuas)',need:{9:2},out:[21,4],tableOnly:false},
 {n:'Bancada (4 tábuas)',need:{9:4},out:[14,1],tableOnly:false},
-{n:'2 Tochas (1 graveto + 1 carvão)',need:{20:1,18:1},out:[21,2],tableOnly:false},
-{n:'Picareta de madeira (3 tábuas + 2 gravetos)',need:{9:3,20:2},out:[22,1],tableOnly:true},
-{n:'Picareta de pedra (3 tábuas + 2 pedregulho)',need:{9:3,10:2},out:[15,1],tableOnly:true},
-{n:'Espada de pedra (2 tábuas + 2 pedregulho)',need:{9:2,10:2},out:[16,1],tableOnly:true},
-{n:'Espada de ferro (2 tábuas + 2 ferro)',need:{9:2,19:2},out:[17,1],tableOnly:true},
-{n:'Cama (3 tábuas + 3 lã)',need:{9:3,13:3},out:[23,1],tableOnly:true}
+{n:'2 Tochas (1 graveto + 1 carvão)',need:{21:1,19:1},out:[22,2],tableOnly:false},
+{n:'Picareta de madeira (3 tábuas + 2 gravetos)',need:{9:3,21:2},out:[23,1],tableOnly:true},
+{n:'Picareta de pedra (3 tábuas + 2 pedregulho)',need:{9:3,10:2},out:[16,1],tableOnly:true},
+{n:'Espada de pedra (2 tábuas + 2 pedregulho)',need:{9:2,10:2},out:[17,1],tableOnly:true},
+{n:'Espada de ferro (2 tábuas + 2 ferro)',need:{9:2,20:2},out:[18,1],tableOnly:true},
+{n:'Cama (3 tábuas + 3 lã)',need:{9:3,13:3},out:[24,1],tableOnly:true}
 ];
 const colOf=id=>(B[id]||I[id]).c;
 
-// -- makeAtlas: mantém tiles 0..14 intactos e desenha o tile 15 (topo da bancada 16x) e tile 16 (lateral da bancada) (ass: gemini)
+// -- makeAtlas: mantém grade 5x5 (80x80) com tiles 0..14 intactos + tile 15 (topo bancada) e tile 16 (lateral bancada) (ass: gemini)
 function makeAtlas(){
  const cv=document.createElement('canvas');cv.width=80;cv.height=80;const g=cv.getContext('2d');
  const rnd=a=>(Math.random()-.5)*a;
  const cl=v=>Math.max(0,Math.min(255,Math.round(v)));
  const col=(c,v)=>`rgb(${cl(c[0]+v)},${cl(c[1]+v)},${cl(c[2]+v)})`;
- const T=(t,fn)=>{const ox=(t%4)*16,oy=Math.floor(t/4)*16;for(let y=0;y<16;y++)for(let x=0;x<16;x++){g.fillStyle=fn(x,y);g.fillRect(ox+x,oy+y,1,1)}};
+ const T=(t,fn)=>{const ox=(t%5)*16,oy=Math.floor(t/5)*16;for(let y=0;y<16;y++)for(let x=0;x<16;x++){g.fillStyle=fn(x,y);g.fillRect(ox+x,oy+y,1,1)}};
  const PAL={grass:[96,160,64],dirt:[134,96,55],stone:[125,125,125],bark:[100,72,42],leaf:[50,120,40],sand:[220,205,140],plank:[176,132,77],cob:[110,110,110],brick:[154,59,44],wool:[235,235,235]};
  T(0,()=>col(PAL.grass,rnd(30)));
  T(1,(x,y)=>y<4?col(PAL.grass,rnd(30)):col(PAL.dirt,rnd(25)));
@@ -205,21 +206,20 @@ function makeAtlas(){
  T(13,(x,y)=>{const off=Math.floor(y/4)%2?4:0;return(y%4===3||(x+off)%8===7)?'#bfb4a8':col(PAL.brick,rnd(14))});
  T(14,()=>col(PAL.wool,rnd(15)));
 
- // tile 15: topo da bancada pixel 16x (grade de madeira e moldura escura)
+ // tile 15: topo da bancada pixel 16x (em x=0, y=64 na grade 5x5)
  g.fillStyle='#593418';g.fillRect(0,64,16,16);
  for(let y=1;y<15;y++)for(let x=1;x<15;x++){
   const barX=(x===5||x===10),barY=(y===5||y===10);
   g.fillStyle=(barX||barY)?'#4c2b13':((x+y)%2===0?'#b97c43':'#a86e39');
   g.fillRect(x,64+y,1,1);
  }
- // tile 16: lateral da bancada pixel 16x com ferramentas gravadas
+ // tile 16: lateral da bancada pixel 16x com ferramentas gravadas (em x=16, y=64 na grade 5x5)
  g.fillStyle='#9f6d3a';g.fillRect(16,64,16,16);
  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
   if(y===3||y===7||y===11||y===15)g.fillStyle='#6e4621';
   else g.fillStyle=((x+y)%3===0)?'#ae7b45':'#996735';
   g.fillRect(16+x,64+y,1,1);
  }
- // serra e alicate/cinzel pixel art na lateral
  g.fillStyle='#3b2310';g.fillRect(19,67,2,6);g.fillRect(25,67,3,3);
  g.fillStyle='#c4cbd4';g.fillRect(18,72,3,2);g.fillRect(25,70,2,5);g.fillRect(27,72,2,3);
 
@@ -368,14 +368,15 @@ function makeTorch3DModel(scale=1){
  return grp;
 }
 
+// -- createTexturedBlockGeometry: corrige UV para grade 5x5 do atlas (ass: gemini)
 function createTexturedBlockGeometry(id,size=1){
  const f=B[id].f;
  const FC=[[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[0,0,0],[1,0,0],[1,0,1]],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]];
  const SH=[.85,.85,1,.5,.75,.75];
  const P=[],U=[],C=[],Ix=[];
  for(let fi=0;fi<6;fi++){
-  const t=fi===2?f[0]:fi===3?f[2]:f[1],tc=t%4,tr=Math.floor(t/4);
-  const u0=tc/4,u1=(tc+1)/4,v1=1-tr/4,v0=1-(tr+1)/4;
+  const t=fi===2?f[0]:fi===3?f[2]:f[1],tc=t%5,tr=Math.floor(t/5);
+  const u0=tc/5,u1=(tc+1)/5,v1=1-tr/5,v0=1-(tr+1)/5;
   const uvs=[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],cr=FC[fi],s=SH[fi],base=fi*4;
   for(let k=0;k<4;k++){
    const q=cr[k];
@@ -484,8 +485,8 @@ function syncHeldBlock3D(){
  const s=P.hot[P.sel];
  const itemId=s?s.id:null;
  const isBlock=!!(itemId&&B[itemId]);
- const isTorch=itemId===21;
- const isWoodPick=itemId===22;
+ const isTorch=itemId===22;
+ const isWoodPick=itemId===23;
  handArmGroup.visible=!(isBlock||isTorch||isWoodPick);
  if(isBlock&&itemId!==lastHeldId){
   if(heldBlockMesh.geometry)heldBlockMesh.geometry.dispose();
@@ -526,6 +527,8 @@ function genData(cx,cz){
  for(const [k,v] of mods){const [x,y,z]=k.split(',').map(Number);if(Math.floor(x/CS)===cx&&Math.floor(z/CS)===cz)d[ix(x-cx*CS,y,z-cz*CS)]=v}
  return d;
 }
+
+// -- buildMesh: corrige UV para grade 5x5 do atlas (ass: gemini)
 function buildMesh(c){
  const P=[],U=[],C=[],Ix=[];let n=0;
  const FC=[[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[0,0,0],[1,0,0],[1,0,1]],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]];
@@ -535,7 +538,7 @@ function buildMesh(c){
   const gx=c.cx*CS+lx,gz=c.cz*CS+lz,f=B[id].f;
   for(let fi=0;fi<6;fi++){
    const [dx,dy,dz]=FN[fi];if(getB(gx+dx,y+dy,gz+dz))continue;
-   const t=fi===2?f[0]:fi===3?f[2]:f[1],tc=t%4,tr=Math.floor(t/4);
+   const t=fi===2?f[0]:fi===3?f[2]:f[1],tc=t%5,tr=Math.floor(t/5);
    const u0=tc/5,u1=(tc+1)/5,v1=1-tr/5,v0=1-(tr+1)/5;
    const uvs=[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],cr=FC[fi],s=SH[fi];
    for(let k=0;k<4;k++){const q=cr[k];P.push(lx+q[0],y+q[1],lz+q[2]);U.push(uvs[k][0],uvs[k][1]);C.push(s,s,s)}
@@ -672,10 +675,10 @@ const MY_ID='p'+Math.random().toString(36).slice(2,8);
 const keys={};
 const localRig=makeRig();scene.add(localRig.g);localRig.g.visible=false;
 const count=id=>P.hot.reduce((a,s)=>a+(s&&s.id===id?s.n:0),0);
-const hasWoodPick=()=>count(22)>0||count(15)>0;
-const hasStonePick=()=>count(15)>0;
+// -- ferramenta necessária: picareta de madeira (23) quebra pedra/carvão; picareta de pedra (16) quebra ferro (ass: gemini)
+const hasWoodPick=()=>count(23)>0||count(16)>0;
+const hasStonePick=()=>count(16)>0;
 
-// -- placeTorchInWorld: posiciona uma tocha 3D no mundo e ilumina ao redor à noite (ass: gemini)
 function placeTorchInWorld(x,y,z){
  const key=x+','+y+','+z;
  if(worldTorches.has(key))return;
@@ -685,7 +688,6 @@ function placeTorchInWorld(x,y,z){
  worldTorches.set(key,{x,y,z,mesh:tMesh});
 }
 
-// -- sleepToMorning: avança o tempo para o amanhecer e sincroniza no multiplayer (ass: gemini)
 function sleepToMorning(fromNet){
  const totalCycle=DAY_SET_SEC+MOON_SET_SEC;
  const cycleIndex=Math.floor(skyClock/totalCycle);
@@ -696,7 +698,6 @@ function sleepToMorning(fromNet){
  if(!fromNet)send({t:'sleep',skyClock});
 }
 
-// -- updateSkyCycle: noite escura mas visível (sem breu total) + sol (7 min) e lua (5 min) (ass: gemini)
 function updateSkyCycle(dt){
  skyClock+=dt;
  const totalCycle=DAY_SET_SEC+MOON_SET_SEC;
@@ -744,7 +745,6 @@ function updateSkyCycle(dt){
   const c=skyNight.clone().lerp(skySunset,dawnFactor);
   scene.background.copy(c);
   scene.fog.color.copy(c);
-  // -- iluminação noturna escura porém sempre visível, com brilho extra perto de tochas (ass: gemini)
   const torchBoost=nearTorch?.22:0;
   ambLight.intensity=.46+torchBoost+dawnFactor*.22;
   sunLight.intensity=.30+torchBoost*.5+dawnFactor*.15;
@@ -780,11 +780,13 @@ function mobInFront(){
  for(const m of mobs.values()){const vx=m.x-ex,vy=m.y+.5-ey,vz=m.z-ez,d=Math.hypot(vx,vy,vz);if(d<bd&&(vx*fx+vy*fy+vz*fz)/d>.9){bd=d;best=m}}
  return best;
 }
+
+// -- hitMob: corrige drop de carne crua para o ID 15 (ass: gemini)
 function hitMob(m){
  triggerHandSwing();
- const dmg=mode==='creative'?99:P.hot.some(s=>s&&s.id===17)?5:P.hot.some(s=>s&&s.id===16)?3:P.hot.some(s=>s&&s.id===22)?2:1;
+ const dmg=mode==='creative'?99:P.hot.some(s=>s&&s.id===18)?5:P.hot.some(s=>s&&s.id===17)?3:P.hot.some(s=>s&&s.id===23)?2:1;
  m.hp-=dmg;m.hitT=.18;
- if(m.hp<=0){killMob(m,true);if(mode==='survival'){const [id,n]={cow:[14,2],pig:[14,1],sheep:[13,1]}[m.kind];addItem(id,n)}}
+ if(m.hp<=0){killMob(m,true);if(mode==='survival'){const [id,n]={cow:[15,2],pig:[15,1],sheep:[13,1]}[m.kind];addItem(id,n)}}
 }
 function brkBlock(t){
  const id=getB(t.x,t.y,t.z),dr=B[id].d===undefined?id:B[id].d;
@@ -797,7 +799,7 @@ function leftClick(){
  if(mode==='creative'){const t=ray();if(t&&getB(t.x,t.y,t.z))setBlk(t.x,t.y,t.z,0,true)}
 }
 
-// -- rightClick: abre bancada ao clicar nela, usa cama para dormir à noite, coloca tocha 3D ou bloco (ass: gemini)
+// -- rightClick: abre bancada ao clicar nela, usa cama (ID 24) para dormir à noite, coloca tocha (ID 22) ou bloco (ass: gemini)
 function rightClick(){
  const t=ray();
  if(t&&getB(t.x,t.y,t.z)===14){
@@ -807,7 +809,7 @@ function rightClick(){
  }
  const s=P.hot[P.sel];
  if(!s)return;
- if(s.id===23){
+ if(s.id===24){
   triggerHandSwing();
   if(isNightPhase)sleepToMorning(false);
   else msg('Você só pode dormir à noite!');
@@ -835,17 +837,17 @@ function rightClick(){
   }
   return;
  }
- if(s.id===21){
+ if(s.id===22){
   if(!t)return;
   const x=t.px,y=t.py,z=t.pz;
   if(getB(x,y,z)||y<0||y>=CH)return;
-  if(mode==='survival'){if(s.n<=0)return;consume(21,1)}
+  if(mode==='survival'){if(s.n<=0)return;consume(22,1)}
   triggerHandSwing();
   placeTorchInWorld(x,y,z);
   renderHot();
   return;
  }
- if(s.id===14&&mode==='survival'){if(P.hunger<20){triggerHandSwing();P.hunger=Math.min(20,P.hunger+6);consume(14,1)}return}
+ if(s.id===15&&mode==='survival'){if(P.hunger<20){triggerHandSwing();P.hunger=Math.min(20,P.hunger+6);consume(15,1)}return}
  if(!B[s.id])return;
  if(!t)return;
  const x=t.px,y=t.py,z=t.pz;
@@ -857,7 +859,7 @@ function rightClick(){
 }
 
 function addItem(id,n=1){
- const tool=!B[id]&&![18,19,20,21,23].includes(id),max=tool?1:64;
+ const tool=!B[id]&&![15,19,20,21,22,24].includes(id),max=tool?1:64;
  for(let i=0;i<9&&!tool&&n>0;i++){const s=P.hot[i];if(s&&s.id===id&&s.n<max){const t=Math.min(max-s.n,n);s.n+=t;n-=t}}
  for(let i=0;i<9&&n>0;i++){if(!P.hot[i]){const t=Math.min(max,n);P.hot[i]={id,n:t};n-=t}}
  renderHot();
@@ -963,7 +965,7 @@ function update(dt){
    const reqTool=B[id].p;
    const allowed=!reqTool||(reqTool==='wood'&&hasWoodPick())||(reqTool==='stone'&&hasStonePick());
    if(!allowed){
-    msg(reqTool==='stone'?'Precisa de picareta de pedra!':'Precisa de picareta!');
+    msg(reqTool==='stone'?'Precisa de picareta de pedra!':'Precisa de picareta de madeira ou superior!');
    }else{
     brk.p+=dt;
     if(swingTime<=.04)triggerHandSwing();
@@ -1165,7 +1167,7 @@ function buildPanel(tableMode=false){
   body.appendChild(cRow);
  }
 
- const availableRecipes=RECIPES.filter(r=>tableMode?!r.tableOnly:!r.tableOnly);
+ const availableRecipes=RECIPES.filter(r=>tableMode?r.tableOnly:!r.tableOnly);
  availableRecipes.forEach((r)=>{
   const realIdx=RECIPES.indexOf(r);
   const ok=Object.keys(r.need).every(k=>count(+k)>=r.need[k]);
