@@ -335,7 +335,7 @@ function iconNode(id){
 }
 
 const handPivot=new THREE.Group();handPivot.position.set(.44,-.33,-.52);camera.add(handPivot);scene.add(camera);
-const skinM=new THREE.MeshBasicMaterial({color:0xecbe96}),sleeveM=new THREE.MeshBasicMaterial({color:0x18a8a8});
+const skinM=new THREE.MeshBasicMaterial({color:0xd2986e}),sleeveM=new THREE.MeshBasicMaterial({color:0x15a8b0});
 const arm=new THREE.Group();arm.rotation.set(Math.PI*.36,.06,-.08);
 const aSl=new THREE.Mesh(new THREE.BoxGeometry(.15,.22,.15),sleeveM);aSl.position.y=.12;
 const aFo=new THREE.Mesh(new THREE.BoxGeometry(.14,.22,.14),skinM);aFo.position.y=-.09;
@@ -797,23 +797,60 @@ function updMobs(dt){
  }
 }
 
-let FACE=null;
+let FACE=null,SHIRT_FRONT=null;
 function faceTex(){
- const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
- g.fillStyle='#ecbe96';g.fillRect(0,0,16,16);g.fillStyle='#46301a';g.fillRect(0,0,16,4);
- g.fillStyle='#fff';g.fillRect(2,6,3,3);g.fillRect(11,6,3,3);g.fillStyle='#222';g.fillRect(3,7,1,2);g.fillRect(12,7,1,2);
- g.fillStyle='#7a3a2a';g.fillRect(5,12,6,1);
+ const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');
+ g.fillStyle='#d2986e';g.fillRect(0,0,8,8);
+ g.fillStyle='#5c3d22';
+ g.fillRect(0,0,8,2);
+ g.fillRect(0,2,1,1);
+ g.fillRect(7,2,1,1);
+ g.fillStyle='#ffffff';
+ g.fillRect(1,4,1,1);g.fillRect(6,4,1,1);
+ g.fillStyle='#4b3b8c';
+ g.fillRect(2,4,1,1);g.fillRect(5,4,1,1);
+ g.fillStyle='#9c603e';
+ g.fillRect(3,5,2,1);
+ g.fillStyle='#5c3d22';
+ g.fillRect(2,6,1,2);g.fillRect(5,6,1,2);
+ g.fillRect(3,7,2,1);
+ const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
+}
+function shirtFrontTex(){
+ const c=document.createElement('canvas');c.width=8;c.height=12;const g=c.getContext('2d');
+ g.fillStyle='#15a8b0';g.fillRect(0,0,8,12);
+ g.fillStyle='#d2986e';
+ g.fillRect(2,0,4,1);
+ g.fillRect(3,1,2,1);
+ g.fillStyle='#2661a3';
+ g.fillRect(0,9,4,3);
+ g.fillRect(4,10,1,2);
+ g.fillRect(5,11,1,1);
  const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
 function makeRig(){
  const M=c=>new THREE.MeshBasicMaterial({color:c});
  FACE=FACE||faceTex();
- const sk=M(0xecbe96),hr=M(0x46301a),fc=new THREE.MeshBasicMaterial({map:FACE}),shirt=M(0x18a8a8),pants=M(0x2c2c8c);
+ SHIRT_FRONT=SHIRT_FRONT||shirtFrontTex();
+ const skin=M(0xd2986e),hair=M(0x5c3d22),fc=new THREE.MeshBasicMaterial({map:FACE});
+ const shirt=M(0x15a8b0),shirtFront=new THREE.MeshBasicMaterial({map:SHIRT_FRONT});
+ const pants=M(0x2661a3),shoe=M(0x6b6b6b);
  const g=new THREE.Group(),neck=new THREE.Group();neck.position.y=1.5;neck.rotation.order='YXZ';g.add(neck);
- const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[sk,sk,hr,sk,fc,sk]);head.position.y=.25;neck.add(head);
- const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.25),shirt);body.position.y=1.125;g.add(body);
- const part=(x,y,mat)=>{const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.75,.25),mat);m.position.y=-.375;p.add(m);g.add(p);return p};
- return{g,neck,body,la:part(-.375,1.5,shirt),ra:part(.375,1.5,shirt),ll:part(-.125,.75,pants),rl:part(.125,.75,pants)};
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[skin,skin,hair,skin,fc,hair]);head.position.y=.25;neck.add(head);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.25),[shirt,shirt,shirt,pants,shirtFront,shirt]);body.position.y=1.125;g.add(body);
+ const makeArm=x=>{
+  const p=new THREE.Group();p.position.set(x,1.5,0);
+  const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,.25),shirt);sleeve.position.y=-.125;
+  const armPart=new THREE.Mesh(new THREE.BoxGeometry(.25,.5,.25),skin);armPart.position.y=-.5;
+  p.add(sleeve,armPart);g.add(p);return p;
+ };
+ const makeLeg=x=>{
+  const p=new THREE.Group();p.position.set(x,.75,0);
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.25,.625,.25),pants);leg.position.y=-.3125;
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.25,.125,.25),shoe);foot.position.y=-.6875;
+  p.add(leg,foot);g.add(p);return p;
+ };
+ return{g,neck,body,la:makeArm(-.375),ra:makeArm(.375),ll:makeLeg(-.125),rl:makeLeg(.125)};
 }
 function poseRig(r,x,y,z,by,hy,hp,wk,ph,cr){
  r.g.position.set(x,y,z);r.g.rotation.y=by+Math.PI;
