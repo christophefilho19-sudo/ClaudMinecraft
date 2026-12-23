@@ -362,8 +362,9 @@ function syncHeld(){
  lastHeld=id;
 }
 
-const chunks=new Map(),mods=new Map(),mobs=new Map(),others=new Map(),torches=new Map(),waterSet=new Set(),drops=new Map(),dyingMobs=[],dustParts=[];
-const recentMods=[];
+const chunks=new Map(),mods=new Map(),modSeq=new Map(),mobs=new Map(),others=new Map(),torches=new Map(),waterSet=new Set(),drops=new Map(),dyingMobs=[],dustParts=[];
+const outbox=[];
+let localSeq=0,retryT=0;
 const ck=(cx,cz)=>cx+','+cz;
 function getB(x,y,z){if(y<0||y>=CH)return 0;const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));if(!c)return 0;return c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]}
 function hasOverheadShade(x,y,z){
@@ -481,31 +482,31 @@ function syncTorch(x,y,z,old,id){
  }
 }
 const markWater=(x,y,z)=>{if(isWater(getB(x,y,z)))waterSet.add(x+','+y+','+z)};
-function trackMod(k,id){
- const idx=recentMods.findIndex(m=>m[0]===k);
- if(idx!==-1)recentMods.splice(idx,1);
- recentMods.push([k,id]);
- if(recentMods.length>80)recentMods.shift();
-}
-function setBlk(x,y,z,id,net){
+function setBlk(x,y,z,id,net,seq=null){
  if(y<0||y>=CH)return;
  const k=x+','+y+','+z;
+ const curSeq=seq!==null?seq:++localSeq;
+ if(modSeq.has(k)&&curSeq<modSeq.get(k))return;
+ modSeq.set(k,curSeq);
  const old=getB(x,y,z);
  mods.set(k,id);
- if(net)trackMod(k,id);
  const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));
  if(c){c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]=id;buildMesh(c)}
  const lx=x-cx*CS,lz=z-cz*CS;
  if(lx===0)rb(cx-1,cz);if(lx===CS-1)rb(cx+1,cz);if(lz===0)rb(cx,cz-1);if(lz===CS-1)rb(cx,cz+1);
  syncTorch(x,y,z,old,id);
  for(const [dx,dy,dz] of [[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])markWater(x+dx,y+dy,z+dz);
- if(net)send({t:'blk',x,y,z,id},1);
+ if(net)send({t:'blk',x,y,z,id,seq:curSeq},1);
 }
 function applyMods(list){
  const dirty=new Set();
- for(const [k,v] of list){
+ for(const entry of list){
+  const k=entry[0],v=entry[1],seq=entry.length>2?entry[2]:null;
   const [x,y,z]=k.split(',').map(Number);
-  if(mods.get(k)===v)continue;
+  if(seq!==null){
+   if(modSeq.has(k)&&seq<modSeq.get(k))continue;
+   modSeq.set(k,seq);
+  }
   const old=getB(x,y,z);
   mods.set(k,v);
   const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));
@@ -1166,15 +1167,18 @@ function update(dt){
   camera.rotation.set(P.pitch,P.yaw,0);
  }
  if(client){
-  netT+=dt;mobT+=dt;blkSyncT+=dt;
+  netT+=dt;mobT+=dt;blkSyncT+=dt;retryT+=dt;
+  flushOutbox();
+  if(retryT>.25){retryT=0;resendPending()}
   if(netT>.06){netT=0;send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0},0)}
   if(isHost&&mobT>.15){
    mobT=0;
    send({t:'mobs',m:[...mobs.values()].slice(0,120).map(m=>[m.k,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.r.toFixed(2),m.kind==='zombie'?1:0,m.cave?1:0])},0);
   }
-  if(isHost&&blkSyncT>3&&recentMods.length){
+  if(blkSyncT>1.5&&mods.size){
    blkSyncT=0;
-   send({t:'blk_batch',mods:recentMods},1);
+   const full=[...mods].slice(-150).map(([k,v])=>[k,v,modSeq.get(k)||0]);
+   send({t:'blk_batch',mods:full},1);
   }
  }
  const ph=isNight()?'Noite':'Dia';
@@ -1192,13 +1196,54 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-function send(d,qos=0){if(client&&client.connected){d.from=MY_ID;client.publish(topic,JSON.stringify(d),{qos})}}
+const pendingByKey=new Map();
+function publishPayload(d,qos){
+ if(!client||!client.connected)return false;
+ d.from=MY_ID;
+ client.publish(topic,JSON.stringify(d),{qos});
+ return true;
+}
+function send(d,qos=0){
+ if(d.t==='blk'){
+  const k=d.x+','+d.y+','+d.z;
+  pendingByKey.set(k,{d:{...d},qos,tries:0,ts:performance.now()});
+ }
+ if(!publishPayload(d,qos)&&d.t!=='blk'){
+  outbox.push({d:{...d},qos});
+  if(outbox.length>60)outbox.shift();
+ }
+}
+function flushOutbox(){
+ if(!client||!client.connected||!outbox.length)return;
+ while(outbox.length){
+  const item=outbox.shift();
+  publishPayload(item.d,item.qos);
+ }
+}
+function resendPending(){
+ if(!client||!client.connected||!pendingByKey.size)return;
+ const now=performance.now();
+ for(const [k,item] of [...pendingByKey]){
+  if(now-item.ts>350){
+   item.tries+=1;item.ts=now;
+   if(item.tries>6){pendingByKey.delete(k);continue}
+   publishPayload(item.d,item.qos);
+  }
+ }
+}
 function connectMP(code,host){
  room=code;isHost=host;topic='meu_jogo_sala/'+code;
  const clientId=MY_ID+'_'+Date.now().toString(36);
  client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId,clean:true,keepalive:20,reconnectPeriod:1200,connectTimeout:8000});
- client.on('connect',()=>{client.subscribe(topic,{qos:1},()=>send({t:'join'},1));status('Sala '+code+' conectada');msg('Sala '+code+(host?' (você é o host)':''));applyUI()});
- client.on('reconnect',()=>{client.subscribe(topic,{qos:1},()=>send({t:'join'},1));status('Reconectado')});
+ client.on('connect',()=>{
+  client.subscribe(topic,{qos:1},()=>{
+   flushOutbox();
+   resendPending();
+   send({t:'join'},1);
+  });
+  status('Sala '+code+' conectada');msg('Sala '+code+(host?' (você é o host)':''));applyUI();
+ });
+ client.on('reconnect',()=>{client.subscribe(topic,{qos:1},()=>{flushOutbox();resendPending();send({t:'join'},1)})});
  client.on('message',(tp,buf)=>{let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(!d||d.from===MY_ID)return;onNet(d)});
  client.on('error',e=>status('Erro: '+e.message));
  client.on('offline',()=>status('Offline, tentando de novo...'));
@@ -1229,19 +1274,22 @@ function onNet(d){
   case 'join':
    msg('Um Jogador Entrou!');
    send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0},0);
+   if(mods.size){
+    const all=[...mods].slice(-200).map(([k,v])=>[k,v,modSeq.get(k)||0]);
+    send({t:'blk_batch',mods:all},1);
+   }
    if(isHost){
     const zList=[...mobs.values()].filter(m=>m.kind==='zombie').map(m=>[m.k,m.x,m.y,m.z,m.r,m.cave?1:0]);
-    send({t:'sync',mods:[...mods],skyClock,zList},1);
+    send({t:'sync',mods:[...mods].map(([k,v])=>[k,v,modSeq.get(k)||0]),skyClock,zList},1);
    }
    if(panelOpen&&panelMode==='tp')buildPanel();
    break;
   case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
   case 'blk':
-   trackMod(d.x+','+d.y+','+d.z,d.id);
-   setBlk(d.x,d.y,d.z,d.id,false);
+   setBlk(d.x,d.y,d.z,d.id,false,typeof d.seq==='number'?d.seq:null);
    break;
   case 'blk_batch':
-   if(!isHost&&Array.isArray(d.mods)&&d.mods.length)applyMods(d.mods);
+   if(Array.isArray(d.mods)&&d.mods.length)applyMods(d.mods);
    break;
   case 'sync':
    if(Array.isArray(d.mods)&&d.mods.length)applyMods(d.mods);
@@ -1298,7 +1346,7 @@ function start(m,code,host){
  for(const dr of [...drops.values()])scene.remove(dr.mesh);drops.clear();
  for(const dm of dyingMobs)scene.remove(dm.g);dyingMobs.length=0;
  for(const dp of dustParts)scene.remove(dp.mesh);dustParts.length=0;
- mods.clear();recentMods.length=0;waterSet.clear();
+ mods.clear();modSeq.clear();pendingByKey.clear();outbox.length=0;localSeq=0;waterSet.clear();
  for(const o of others.values())scene.remove(o.rig.g);others.clear();
  $('deathScreen').style.display='none';
  P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.flying=false;lastJumpPressT=0;P.crouch=false;P.crouchAmt=0;P.sprint=false;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;P.dead=false;P.deathAmt=0;P.fallStartY=null;P.fallPeakY=null;
