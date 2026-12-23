@@ -47,6 +47,7 @@ input{width:120px;text-transform:uppercase}
 .tbtn{background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:8px;font:bold 12px monospace;display:flex;align-items:center;justify-content:center;margin:0;padding:0;text-shadow:1px 1px #000}
 .tbtn.active{background:rgba(255,255,255,.28);border-color:#fff}
 .moveRightCluster{position:absolute;right:14px;bottom:68px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:auto}
+.dropBtn{width:68px;height:36px;font-size:10px}
 .jumpRow{display:flex;gap:8px;align-items:center}
 .jumpBigBtn{width:68px;height:54px}
 .sprintBtn{width:64px;height:54px;font-size:10px}
@@ -111,6 +112,7 @@ Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 h
 <div></div><button class="tbtn" data-key="s">▼</button><div></div>
 </div>
 <div class="moveRightCluster">
+<button class="tbtn dropBtn" id="dropBtn">DROPAR</button>
 <div class="jumpRow">
 <button class="tbtn sprintBtn" id="sprintBtn">CORRER</button>
 <button class="tbtn jumpBigBtn" id="jumpBtn">PULO</button>
@@ -271,7 +273,6 @@ const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 document.body.insertBefore(renderer.domElement,$('deviceGate'));
 const scene=new THREE.Scene();
-// noite escura de verdade e mapa sem iluminação própria
 const skyDay=new THREE.Color(0x9cc8ff),skySunset=new THREE.Color(0xe88b5a),skyNight=new THREE.Color(0x050811);
 scene.background=skyDay.clone();scene.fog=new THREE.Fog(0x9cc8ff,42,96);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,220);camera.rotation.order='YXZ';
@@ -283,7 +284,6 @@ const moonSprite=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshBas
 scene.add(sunSprite,moonSprite);
 
 const atlasTex=makeAtlas();
-// MeshBasicMaterial para as texturas aparecerem sempre nítidas e controladas por vertexColors
 const blockMat=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,side:THREE.DoubleSide});
 const waterMat=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide});
 const selBox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01,1.01,1.01)),new THREE.LineBasicMaterial({color:0x111111,transparent:true,opacity:.65}));
@@ -685,25 +685,29 @@ function spawnMobs(c){
  }
 }
 function ensureRemoteZombie(k,x,y,z,r){
- if(mobs.has(k))return mobs.get(k);
+ if(mobs.has(k)){const ex=mobs.get(k);ex.tx=x;ex.ty=y;ex.tz=z;ex.r=r;return ex}
  const rig=makeZombieRig();scene.add(rig.g);
  const m={k,kind:'zombie',g:rig.g,rig,body:rig.body,x,z,y,tx:x,tz:z,ty:y,r,w:0,mv:false,hp:5,hitT:0,atkCd:0};
  mobs.set(k,m);return m;
 }
+function broadcastZombieState(m,caveFlag=false){
+ if(!client)return;
+ send({t:'z_spawn',k:m.k,x:m.x,y:m.y,z:m.z,r:m.r,cave:caveFlag?1:0});
+}
 function spawnNightZombie(){
- const sim=!client||isHost;
+ const sim=!client||isHost||others.size===0;
  if(!sim||!isNight())return;
  const zCount=[...mobs.values()].filter(m=>m.kind==='zombie').length;
  if(zCount>=6)return;
  const ang=Math.random()*Math.PI*2,dist=14+Math.random()*10;
  const zx=P.x+Math.cos(ang)*dist,zz=P.z+Math.sin(ang)*dist;
  const zy=height(Math.floor(zx),Math.floor(zz))+1;
- const k='z_'+Date.now()+'_'+Math.floor(Math.random()*999);
+ const k='z_'+MY_ID+'_'+Date.now()+'_'+Math.floor(Math.random()*999);
  const m=ensureRemoteZombie(k,zx,zy,zz,0);
- if(client&&isHost)send({t:'z_spawn',k,x:zx,y:zy,z:zz,r:0});
+ broadcastZombieState(m,false);
 }
 function spawnCaveZombies(){
- const sim=!client||isHost;
+ const sim=!client||isHost||others.size===0;
  if(!sim)return;
  const caveZ=[...mobs.values()].filter(m=>m.kind==='zombie'&&m.cave).length;
  if(caveZ>=2)return;
@@ -714,10 +718,10 @@ function spawnCaveZombies(){
   for(let cy=2;cy<=h-4;cy++){
    if(isCave(cx,cy,cz,h)&&isCave(cx,cy+1,cz,h)&&isSolid(getB(cx,cy-1,cz))){
     if(Math.hypot(cx-P.x,cy-P.y,cz-P.z)>7){
-     const k='zcave_'+Date.now()+'_'+tries;
+     const k='zcave_'+MY_ID+'_'+Date.now()+'_'+tries;
      const m=ensureRemoteZombie(k,cx+.5,cy,cz+.5,0);
      m.cave=true;
-     if(client&&isHost)send({t:'z_spawn',k,x:cx+.5,y:cy,z:cz+.5,r:0});
+     broadcastZombieState(m,true);
      return;
     }
    }
@@ -746,7 +750,7 @@ function nearestPlayerTo(x,z){
 }
 let caveChkT=0;
 function updMobs(dt){
- const sim=!client||isHost;
+ const sim=!client||isHost||others.size===0;
  if(sim&&isNight()){zomSpawnT+=dt;if(zomSpawnT>=4.5){zomSpawnT=0;spawnNightZombie()}}
  if(sim){caveChkT+=dt;if(caveChkT>=3){caveChkT=0;spawnCaveZombies()}}
  for(const m of [...mobs.values()]){
@@ -1091,7 +1095,8 @@ function update(dt){
  if(client){
   netT+=dt;mobT+=dt;
   if(netT>.06){netT=0;send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0})}
-  if(isHost&&mobT>.2){
+  const canSyncMobs=isHost||others.size===0;
+  if(canSyncMobs&&mobT>.15){
    mobT=0;
    send({t:'mobs',m:[...mobs.values()].slice(0,120).map(m=>[m.k,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.r.toFixed(2),m.kind==='zombie'?1:0,m.cave?1:0])});
   }
@@ -1110,7 +1115,6 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-// multiplayer MQTT + teleporte + drops + saída limpa
 function send(d){if(client&&client.connected){d.from=MY_ID;client.publish(topic,JSON.stringify(d),{qos:0})}}
 function connectMP(code,host){
  room=code;isHost=host;topic='meu_jogo_sala/'+code;
@@ -1148,16 +1152,16 @@ function onNet(d){
   case 'join':
    msg('Um Jogador Entrou!');
    send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0});
-   if(isHost){
+   {
     const zList=[...mobs.values()].filter(m=>m.kind==='zombie').map(m=>[m.k,m.x,m.y,m.z,m.r,m.cave?1:0]);
-    send({t:'sync',mods:[...mods],skyClock,zList});
+    send({t:'sync',mods:isHost?[...mods]:[],skyClock:isHost?skyClock:undefined,zList});
    }
    if(panelOpen&&panelMode==='tp')buildPanel();
    break;
   case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
   case 'blk':setBlk(d.x,d.y,d.z,d.id,false);break;
   case 'sync':
-   applyMods(d.mods);
+   if(Array.isArray(d.mods)&&d.mods.length)applyMods(d.mods);
    if(typeof d.skyClock==='number')skyClock=d.skyClock;
    if(Array.isArray(d.zList))for(const [k,x,y,z,r,cvFlag] of d.zList){const zm=ensureRemoteZombie(k,x,y,z,r);zm.cave=!!cvFlag}
    break;
@@ -1165,10 +1169,10 @@ function onNet(d){
   case 'sleep':if(typeof d.skyClock==='number')skyClock=d.skyClock;sleep(true);break;
   case 'tp_pull':if(d.target===MY_ID){P.x=d.x;P.y=d.y;P.z=d.z;P.vy=0;updChunks();msg('Você foi puxado pelo host!')}break;
   case 'z_spawn':{const zm=ensureRemoteZombie(d.k,d.x,d.y,d.z,d.r);zm.cave=!!d.cave;break}
-  case 'mobs':if(!isHost)for(const row of d.m){
+  case 'mobs':for(const row of d.m){
    const [k,x,y,z,r,isZ,isCv]=row;
    if(isZ){const zm=ensureRemoteZombie(k,x,y,z,r);zm.tx=x;zm.ty=y;zm.tz=z;zm.r=r;zm.cave=!!isCv}
-   else{const m=mobs.get(k);if(m){m.tx=x;m.tz=z;m.r=r}}
+   else if(!isHost){const m=mobs.get(k);if(m){m.tx=x;m.tz=z;m.r=r}}
   }break;
   case 'mkill':{const m=mobs.get(d.k);if(m)killMob(m,false,!!d.anim);break}
   case 'drop':spawnDrop(d.did,d.itemId,d.n,d.x,d.y,d.z,d.vx,d.vy,d.vz,false);break;
@@ -1190,7 +1194,6 @@ function notifyLeave(){
 addEventListener('beforeunload',notifyLeave);
 addEventListener('pagehide',notifyLeave);
 
-// menu e inventário
 function start(m,code,host){
  mode=m;lastLightNight=null;
  if(client){notifyLeave();client.end(true);client=null}
@@ -1280,7 +1283,6 @@ function craft(i){
  addItem(r.out[0],r.out[1]);buildPanel();
 }
 
-// controles PC
 const pauseEl=$('pause');
 cv.addEventListener('click',()=>{if(playing&&!panelOpen&&!P.dead&&deviceType==='pc')cv.requestPointerLock()});
 pauseEl.onclick=()=>{if(deviceType==='pc'&&!P.dead)cv.requestPointerLock()};
@@ -1306,7 +1308,6 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 
-// controles de celular
 document.querySelectorAll('#touchControls .tbtn[data-key]').forEach(btn=>{
  const key=btn.getAttribute('data-key');
  const down=e=>{e.preventDefault();e.stopPropagation();keys[key]=true;btn.classList.add('active')};
@@ -1325,6 +1326,8 @@ sprintBtn.addEventListener('touchend',spUp,{passive:false});
 sprintBtn.addEventListener('touchcancel',spUp,{passive:false});
 const jumpBtn=$('jumpBtn');
 jumpBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();keys[' ']=true;jumpBtn.classList.add('active');setTimeout(()=>{keys[' ']=false;jumpBtn.classList.remove('active')},120)},{passive:false});
+const dropBtn=$('dropBtn');
+dropBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();dropSelectedItem();dropBtn.classList.add('active');setTimeout(()=>dropBtn.classList.remove('active'),120)},{passive:false});
 
 let camId=null,lastTX=0,lastTY=0,sTX=0,sTY=0,sTime=0,holdT=null,didHold=false;
 cv.addEventListener('touchstart',e=>{
