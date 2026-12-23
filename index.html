@@ -30,7 +30,10 @@ input{width:120px;text-transform:uppercase}
 .slot b,.invSlot b{position:absolute;right:2px;bottom:0;font-size:12px;text-shadow:1px 1px #000;z-index:2}
 #stats{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);font-size:14px;text-shadow:1px 1px #000;white-space:nowrap}
 #info{position:absolute;top:8px;left:8px;font-size:12px;text-shadow:1px 1px #000}
-#pcTutorial{position:absolute;top:8px;right:8px;max-width:52vw;background:rgba(0,0,0,.52);border:1px solid rgba(255,255,255,.28);padding:5px 8px;font-size:11px;line-height:1.35;text-align:right;text-shadow:1px 1px #000;display:none}
+#farChatFeed{position:absolute;top:52px;left:8px;max-width:44vw;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.farChatLine{background:rgba(0,0,0,.58);border-left:3px solid #ffd447;padding:3px 7px;font-size:12px;text-shadow:1px 1px #000;word-break:break-word}
+#pcChatBadge{position:absolute;top:8px;right:8px;margin-top:0;display:none;align-items:center;gap:6px;width:auto;padding:5px 10px;font-size:12px;background:rgba(0,0,0,.65);border:2px solid rgba(255,255,255,.35);pointer-events:auto}
+#pcTutorial{position:absolute;top:42px;right:8px;max-width:52vw;background:rgba(0,0,0,.52);border:1px solid rgba(255,255,255,.28);padding:5px 8px;font-size:11px;line-height:1.35;text-align:right;text-shadow:1px 1px #000;display:none}
 #msg{position:absolute;top:38%;width:100%;text-align:center;text-shadow:1px 1px #000}
 #panel{position:fixed;inset:0;display:none;background:rgba(0,0,0,.58);z-index:4;align-items:center;justify-content:center}
 #pbody{max-height:86vh;overflow:auto;min-width:300px;background:#c6c6c6;color:#222;border:3px solid #1b1b1b;padding:12px;text-align:left}
@@ -44,7 +47,7 @@ input{width:120px;text-transform:uppercase}
 #pause{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.4);z-index:3;cursor:pointer}
 #touchControls{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
 .padGrid{position:absolute;left:14px;bottom:68px;display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:4px;pointer-events:auto}
-.tbtn{background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:8px;font:bold 12px monospace;display:flex;align-items:center;justify-content:center;margin:0;padding:0;text-shadow:1px 1px #000}
+.tbtn{background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:8px;font:bold 12px monospace;display:flex;align-items:center;justify-content:center;margin:0;padding:0;text-shadow:1px 1px #000;position:relative}
 .tbtn.active{background:rgba(255,255,255,.28);border-color:#fff}
 .moveRightCluster{position:absolute;right:14px;bottom:68px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:auto}
 .dropBtn{width:68px;height:36px;font-size:10px}
@@ -54,9 +57,17 @@ input{width:120px;text-transform:uppercase}
 .actionRow{display:flex;gap:8px}
 .topTouchBar{position:absolute;top:30px;right:10px;display:flex;gap:6px;pointer-events:auto}
 .miniBtn{width:auto;height:32px;padding:0 9px;font-size:11px;margin:0}
+.badge1Plus{background:#e53935;color:#fff;border:1px solid #fff;border-radius:999px;padding:0 5px;font-size:10px;font-weight:bold;line-height:14px;display:inline-block}
 .tpRow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#9e9e9e;border:2px solid #444;padding:6px 8px;margin:6px 0;color:#111}
 .tpBtns{display:flex;gap:4px}
 .tpBtns button{width:auto;margin:0;padding:5px 8px;font-size:11px}
+.chatBox{width:min(420px,88vw);background:#23272e;color:#f3f4f6;border:3px solid #000;padding:12px;text-align:left}
+.chatMsgs{height:210px;overflow-y:auto;background:rgba(0,0,0,.45);border:2px solid #111;padding:8px;margin:8px 0;display:flex;flex-direction:column;gap:6px;user-select:text;-webkit-user-select:text}
+.chatItem{font-size:12px;line-height:1.35;word-break:break-word}
+.chatWho{color:#ffd447;font-weight:bold}
+.chatForm{display:flex;gap:6px;margin-top:6px}
+#chatInput{flex:1;width:auto;text-align:left;text-transform:none;background:#14171c;color:#fff;border:2px solid #555;padding:7px 8px}
+.chatSendBtn{width:auto;margin:0;padding:7px 12px}
 </style>
 </head>
 <body>
@@ -92,8 +103,10 @@ input{width:120px;text-transform:uppercase}
 <div id="cross"></div>
 <div id="msg"></div>
 <div id="info"></div>
+<div id="farChatFeed"></div>
+<button id="pcChatBadge" onclick="toggleChatPanel()">💬 Chat (Y) <span id="pcUnreadBadge" class="badge1Plus" style="display:none">1+</span></button>
 <div id="pcTutorial">
-<b>Controles PC:</b> WASD andar · Ctrl correr · Espaço pular (2x Espaço voa/para no criativo) · Shift agachar/descer · Q dropar item<br>
+<b>Controles PC:</b> WASD andar · Ctrl alterna correr · Espaço pular (2x Espaço voa/para no criativo) · Shift agachar/descer · Q dropar item · Y chat<br>
 Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 hotbar · E inv · T tp · F5 câmera
 </div>
 <div id="stats"></div>
@@ -102,6 +115,7 @@ Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 h
 
 <div id="touchControls">
 <div class="topTouchBar">
+<button class="tbtn miniBtn" id="chatTouchBtn" onclick="toggleChatPanel()">💬 CHAT <span id="mobUnreadBadge" class="badge1Plus" style="display:none">1+</span></button>
 <button class="tbtn miniBtn" id="tpTouchBtn" style="display:none" onclick="openTpPanel()">TP</button>
 <button class="tbtn miniBtn" onclick="togglePanel(false)">INV (E)</button>
 <button class="tbtn miniBtn" onclick="view3=!view3">F5 CÂM</button>
@@ -124,7 +138,7 @@ Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 h
 </div>
 </div>
 
-<div id="pause"><div>Clique para continuar<br><small>E = inventário · Q = dropar · T = teleporte (host) · Esc = pausa · F5 = 3ª pessoa</small></div></div>
+<div id="pause"><div>Clique para continuar<br><small>E = inventário · Y = chat · Q = dropar · T = teleporte (host) · Esc = pausa · F5 = 3ª pessoa</small></div></div>
 <div id="panel"><div id="pbody"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -266,6 +280,38 @@ function makeHalfMoonTex(){
   g.fillStyle='#d8dee8';g.fillRect(cx,cy,w,1);
  }
  const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
+}
+
+function makeBubbleTex(text){
+ const c=document.createElement('canvas');
+ c.width=512;c.height=128;
+ const g=c.getContext('2d');
+ g.clearRect(0,0,512,128);
+ const clean=(text||'').slice(0,54);
+ g.font='bold 28px monospace';
+ const tw=Math.min(450,Math.max(90,g.measureText(clean).width+34));
+ const bx=(512-tw)/2,by=12,bh=74,r=14;
+ g.fillStyle='rgba(15,18,24,0.88)';
+ g.beginPath();
+ g.roundRect(bx,by,tw,bh,r);
+ g.fill();
+ g.lineWidth=4;
+ g.strokeStyle='#ffd447';
+ g.stroke();
+ g.beginPath();
+ g.moveTo(240,by+bh);
+ g.lineTo(256,by+bh+18);
+ g.lineTo(272,by+bh);
+ g.closePath();
+ g.fill();
+ g.stroke();
+ g.fillStyle='#ffffff';
+ g.textAlign='center';
+ g.textBaseline='middle';
+ g.fillText(clean,256,by+bh/2+1,tw-24);
+ const t=new THREE.CanvasTexture(c);
+ t.magFilter=t.minFilter=THREE.LinearFilter;
+ return t;
 }
 
 const cv=document.createElement('canvas');
@@ -870,7 +916,27 @@ function makeRig(){
   const foot=new THREE.Mesh(new THREE.BoxGeometry(.25,.125,.25),shoe);foot.position.y=-.6875;
   p.add(leg,foot);g.add(p);return p;
  };
- return{g,neck,body,la:makeArm(-.375),ra:makeArm(.375),ll:makeLeg(-.125),rl:makeLeg(.125)};
+ const bubble=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.65),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+ bubble.position.set(0,2.45,0);bubble.visible=false;g.add(bubble);
+ return{g,neck,body,la:makeArm(-.375),ra:makeArm(.375),ll:makeLeg(-.125),rl:makeLeg(.125),bubble,bubbleTimer:0};
+}
+function setRigBubble(rig,text,dur=5.5){
+ if(!rig||!rig.bubble)return;
+ if(rig.bubble.material.map)rig.bubble.material.map.dispose();
+ rig.bubble.material.map=makeBubbleTex(text);
+ rig.bubble.material.needsUpdate=true;
+ rig.bubble.visible=true;
+ rig.bubbleTimer=dur;
+}
+function updRigBubble(rig,dt){
+ if(!rig||!rig.bubble)return;
+ if(rig.bubbleTimer>0){
+  rig.bubbleTimer=Math.max(0,rig.bubbleTimer-dt);
+  rig.bubble.visible=rig.bubbleTimer>0;
+  if(rig.bubble.visible)rig.bubble.lookAt(camera.position);
+ }else{
+  rig.bubble.visible=false;
+ }
 }
 function poseRig(r,x,y,z,by,hy,hp,wk,ph,cr){
  r.g.position.set(x,y,z);r.g.rotation.y=by+Math.PI;
@@ -888,8 +954,98 @@ function getO(id){
  return o;
 }
 
+const chatHistory=[];
+let unreadChat=0;
+const farChatLines=[];
+const playerLabel=id=>'Jog. '+String(id||'').slice(-4).toUpperCase();
+function renderUnreadBadges(){
+ const txt=unreadChat>99?'99+':unreadChat+'+';
+ for(const el of [$('pcUnreadBadge'),$('mobUnreadBadge')]){
+  if(!el)continue;
+  el.textContent=txt;
+  el.style.display=unreadChat>0?'inline-block':'none';
+ }
+}
+function renderFarChat(){
+ const feed=$('farChatFeed');if(!feed)return;
+ feed.innerHTML='';
+ const now=performance.now();
+ for(let i=farChatLines.length-1;i>=0;i--){
+  if(now-farChatLines[i].ts>6500)farChatLines.splice(i,1);
+ }
+ for(const item of farChatLines.slice(-4)){
+  const div=document.createElement('div');
+  div.className='farChatLine';
+  div.textContent=`${item.who}: ${item.text}`;
+  feed.appendChild(div);
+ }
+}
+function pushFarChat(who,text){
+ farChatLines.push({who,text,ts:performance.now()});
+ renderFarChat();
+}
+function appendChatMessage(who,text,isSelf,senderId,px,py,pz){
+ const clean=String(text||'').trim().slice(0,180);
+ if(!clean)return;
+ chatHistory.push({who,text:clean,isSelf,ts:Date.now()});
+ if(chatHistory.length>80)chatHistory.shift();
+ if(isSelf){
+  setRigBubble(localRig,clean,5.5);
+ }else{
+  const o=others.get(senderId);
+  const bx=o?o.tx:(typeof px==='number'?px:P.x);
+  const by=o?o.ty:(typeof py==='number'?py:P.y);
+  const bz=o?o.tz:(typeof pz==='number'?pz:P.z);
+  const dist=Math.hypot(bx-P.x,by-P.y,bz-P.z);
+  if(o)setRigBubble(o.rig,clean,6);
+  if(dist>24){
+   pushFarChat(who,clean);
+  }
+  if(!panelOpen||panelMode!=='chat'){
+   unreadChat+=1;
+   renderUnreadBadges();
+  }
+ }
+ if(panelOpen&&panelMode==='chat'){
+  renderChatList();
+ }
+}
+function sendChatText(raw){
+ const clean=String(raw||'').trim().slice(0,180);
+ if(!clean)return;
+ const who=playerLabel(MY_ID);
+ appendChatMessage(who,clean,true,MY_ID,P.x,P.y,P.z);
+ if(client&&room){
+  send({t:'chat',who,text:clean,x:P.x,y:P.y,z:P.z},1);
+ }else{
+  msg('Dica: em sala multiplayer outros jogadores veem seu chat!');
+ }
+}
+function renderChatList(){
+ const list=$('chatMsgsList');if(!list)return;
+ list.innerHTML='';
+ for(const m of chatHistory){
+  const row=document.createElement('div');row.className='chatItem';
+  const spWho=document.createElement('span');spWho.className='chatWho';spWho.textContent=m.who+': ';
+  const spTxt=document.createElement('span');spTxt.textContent=m.text;
+  row.append(spWho,spTxt);
+  list.appendChild(row);
+ }
+ list.scrollTop=list.scrollHeight;
+}
+function toggleChatPanel(){
+ if(!playing||P.dead)return;
+ if(panelOpen&&panelMode==='chat'){closePanel();return}
+ panelOpen=true;panelMode='chat';pickedSlot=null;hold=false;brk.p=0;
+ unreadChat=0;renderUnreadBadges();
+ $('panel').style.display='flex';applyUI();
+ if(document.pointerLockElement)document.exitPointerLock();
+ buildPanel();
+ setTimeout(()=>{const inp=$('chatInput');if(inp)inp.focus()},20);
+}
+
 const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,flying:false,walk:false,sprint:false,crouch:false,crouchAmt:0,ph:0,hp:20,hunger:20,hot:[],sel:0,dead:false,deathAmt:0,fallStartY:null,fallPeakY:null};
-let lastJumpPressT=0;
+let pcSprintToggle=false,lastJumpPressT=0;
 let deviceType='pc',mode='survival',playing=false,panelOpen=false,panelMode='inv',pickedSlot=null,view3=false,hold=false,brk={k:'',p:0};
 let netT=0,mobT=0,tT=0,blkSyncT=0,msgT=0,swingT=0,dmgFlashT=0,skyClock=0;
 let client=null,isHost=false,room='',topic='';
@@ -930,7 +1086,7 @@ function damagePlayer(amt){
 }
 function respawnPlayer(){
  if(!P.dead)return;
- P.dead=false;P.deathAmt=0;P.flying=false;lastJumpPressT=0;
+ P.dead=false;P.deathAmt=0;P.flying=false;pcSprintToggle=false;lastJumpPressT=0;
  P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.hp=20;P.hunger=20;
  P.fallStartY=null;P.fallPeakY=null;
  $('deathScreen').style.display='none';
@@ -1036,10 +1192,12 @@ function msg(t){$('msg').textContent=t;msgT=2.5}
 function status(t){$('status').textContent=t}
 function applyUI(){
  const mob=deviceType==='mobile';
+ $('pcChatBadge').style.display=playing&&!mob&&!panelOpen?'flex':'none';
  $('pcTutorial').style.display=playing&&!mob?'block':'none';
  $('touchControls').style.display=playing&&mob&&!panelOpen&&!P.dead?'block':'none';
  $('creativeVertRow').style.display=mob&&mode==='creative'?'flex':'none';
  $('tpTouchBtn').style.display=(mob&&room&&isHost)?'inline-flex':'none';
+ renderUnreadBadges();
 }
 function chooseDevice(t){deviceType=t;$('deviceGate').style.display='none';$('menu').style.display='flex';$('devBadge').textContent=t==='mobile'?'Modo: Celular (Toque)':'Modo: PC (Mouse e Teclado)'}
 function backToGate(){$('menu').style.display='none';$('deviceGate').style.display='flex'}
@@ -1066,6 +1224,7 @@ function update(dt){
   if(dmgFlashT===0)$('dmgFlash').style.opacity='0';
  }
  if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
+ if(farChatLines.length)renderFarChat();
  skyClock+=dt;
  if(client&&isHost){tT+=dt;if(tT>2){tT=0;send({t:'time',skyClock},0)}}
  updSky();
@@ -1083,9 +1242,12 @@ function update(dt){
  if(mode!=='creative')P.flying=false;
  const wasGrounded=P.g;
  P.crouch=mode==='survival'&&!!keys['shift'];
+ if(P.crouch)pcSprintToggle=false;
  P.crouchAmt+=((P.crouch?1:0)-P.crouchAmt)*Math.min(1,dt*14);
  const inW=isWater(getB(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z)));
- P.sprint=!P.crouch&&!inW&&(!!keys['control']||!!keys['sprint'])&&!!keys['w'];
+ if(inW)pcSprintToggle=false;
+ const wantSprint=(deviceType==='pc'?pcSprintToggle:!!keys['sprint']);
+ P.sprint=!P.crouch&&!inW&&wantSprint&&!!keys['w'];
  let sp=mode==='creative'?(P.flying?(P.sprint?12:7.5):(P.sprint?9.5:5.5)):P.crouch?2.1:(P.sprint?6.8:4.3);
  if(inW)sp*=.55;
  let ix=(keys['w']?1:0)-(keys['s']?1:0),iz=(keys['d']?1:0)-(keys['a']?1:0);
@@ -1151,8 +1313,10 @@ function update(dt){
   o.x+=(o.tx-o.x)*Math.min(1,dt*10);o.y+=(o.ty-o.y)*Math.min(1,dt*10);o.z+=(o.tz-o.z)*Math.min(1,dt*10);
   if(o.wk)o.ph+=dt*9;
   poseRig(o.rig,o.x,o.y,o.z,o.by,o.hy,o.hp,o.wk,o.ph,o.cr);
+  updRigBubble(o.rig,dt);
  }
  poseRig(localRig,P.x,P.y,P.z,P.body,norm(P.yaw-P.body),P.pitch,P.walk,P.ph,P.crouch);
+ updRigBubble(localRig,dt);
  localRig.g.visible=view3;
  const sw=swingT>0?Math.sin((1-swingT/.22)*Math.PI):0;
  const bob=P.walk?Math.abs(Math.sin(P.ph))*.03:0;
@@ -1285,6 +1449,11 @@ function onNet(d){
    if(panelOpen&&panelMode==='tp')buildPanel();
    break;
   case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
+  case 'chat':{
+   const who=d.who||playerLabel(d.from);
+   appendChatMessage(who,d.text,false,d.from,d.x,d.y,d.z);
+   break;
+  }
   case 'blk':
    setBlk(d.x,d.y,d.z,d.id,false,typeof d.seq==='number'?d.seq:null);
    break;
@@ -1348,8 +1517,9 @@ function start(m,code,host){
  for(const dp of dustParts)scene.remove(dp.mesh);dustParts.length=0;
  mods.clear();modSeq.clear();pendingByKey.clear();outbox.length=0;localSeq=0;waterSet.clear();
  for(const o of others.values())scene.remove(o.rig.g);others.clear();
+ chatHistory.length=0;farChatLines.length=0;unreadChat=0;renderFarChat();renderUnreadBadges();
  $('deathScreen').style.display='none';
- P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.flying=false;lastJumpPressT=0;P.crouch=false;P.crouchAmt=0;P.sprint=false;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;P.dead=false;P.deathAmt=0;P.fallStartY=null;P.fallPeakY=null;
+ P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.flying=false;pcSprintToggle=false;lastJumpPressT=0;P.crouch=false;P.crouchAmt=0;P.sprint=false;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;P.dead=false;P.deathAmt=0;P.fallStartY=null;P.fallPeakY=null;
  P.hot=m==='creative'?[1,2,3,4,9,10,11,14,15].map(id=>({id,n:Infinity})):Array(9).fill(null);
  skyClock=0;
  room='';isHost=false;if(code)connectMP(code,host);
@@ -1373,6 +1543,28 @@ function handleInvSlot(i){
 }
 function buildPanel(){
  const body=$('pbody');body.innerHTML='';
+ if(panelMode==='chat'){
+  const box=document.createElement('div');box.className='chatBox';
+  const title=document.createElement('div');title.innerHTML='<b>💬 Chat da Sala</b> <small style="color:#9ca3af">(Y ou Esc fecha)</small>';
+  const list=document.createElement('div');list.id='chatMsgsList';list.className='chatMsgs';
+  const form=document.createElement('form');form.className='chatForm';
+  const inp=document.createElement('input');inp.id='chatInput';inp.type='text';inp.maxLength=180;inp.placeholder='Escreva uma mensagem...';
+  const sendBtn=document.createElement('button');sendBtn.type='submit';sendBtn.className='chatSendBtn';sendBtn.textContent='Enviar';
+  form.append(inp,sendBtn);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const val=inp.value;
+   inp.value='';
+   sendChatText(val);
+   inp.focus();
+  };
+  const cb=document.createElement('button');cb.textContent='Fechar Chat';cb.onclick=()=>closePanel();
+  box.append(title,list,form,cb);
+  body.appendChild(box);
+  renderChatList();
+  $('panel').style.display='flex';
+  return;
+ }
  if(panelMode==='tp'){
   body.innerHTML='<b>Teleporte do Host · Jogadores Online</b>';
   if(!others.size){
@@ -1441,15 +1633,29 @@ addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(!playing||P.dead)return;P.sel=(P.sel+(e.deltaY>0?1:8))%9;renderHot()});
 addEventListener('keydown',e=>{
  if(!playing)return;
+ const activeTag=document.activeElement&&document.activeElement.tagName;
+ const typingInInput=activeTag==='INPUT'||activeTag==='TEXTAREA';
  const k=e.key.toLowerCase();
+ if(typingInInput){
+  if(k==='escape'){e.preventDefault();closePanel()}
+  return;
+ }
  const firstPress=!keys[k];
  keys[k]=true;
  if(k===' '||k==='control')e.preventDefault();
- if(k===' '&&firstPress&&!panelOpen&&!P.dead)triggerCreativeJumpDoubleTap();
- if(k==='q'&&!panelOpen&&!P.dead)dropSelectedItem();
+ if(k==='y'&&firstPress&&!P.dead){e.preventDefault();toggleChatPanel();return}
+ if(panelOpen){
+  if(k==='escape')closePanel();
+  return;
+ }
+ if(k==='control'&&firstPress&&!P.dead&&deviceType==='pc'){
+  pcSprintToggle=!pcSprintToggle;
+  msg(pcSprintToggle?'Correndo (aperte Ctrl de novo para parar)':'Correr desativado');
+ }
+ if(k===' '&&firstPress&&!P.dead)triggerCreativeJumpDoubleTap();
+ if(k==='q'&&!P.dead)dropSelectedItem();
  if(k==='e')togglePanel(false);
  if(k==='t'&&room&&isHost){e.preventDefault();openTpPanel()}
- if(k==='escape'&&panelOpen)closePanel();
  if(/^[1-9]$/.test(k)){P.sel=+k-1;renderHot()}
  if(k==='f5'){e.preventDefault();view3=!view3}
 });
