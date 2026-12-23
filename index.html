@@ -28,7 +28,7 @@ input{width:120px;text-transform:uppercase}
 .slot b,.invSlot b{position:absolute;right:2px;bottom:0;font-size:12px;text-shadow:1px 1px #000;z-index:2}
 #stats{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);font-size:14px;text-shadow:1px 1px #000;white-space:nowrap}
 #info{position:absolute;top:8px;left:8px;font-size:12px;text-shadow:1px 1px #000}
-#pcTutorial{position:absolute;top:8px;right:8px;max-width:50vw;background:rgba(0,0,0,.52);border:1px solid rgba(255,255,255,.28);padding:5px 8px;font-size:11px;line-height:1.35;text-align:right;text-shadow:1px 1px #000;display:none}
+#pcTutorial{position:absolute;top:8px;right:8px;max-width:52vw;background:rgba(0,0,0,.52);border:1px solid rgba(255,255,255,.28);padding:5px 8px;font-size:11px;line-height:1.35;text-align:right;text-shadow:1px 1px #000;display:none}
 #msg{position:absolute;top:38%;width:100%;text-align:center;text-shadow:1px 1px #000}
 #panel{position:fixed;inset:0;display:none;background:rgba(0,0,0,.58);z-index:4;align-items:center;justify-content:center}
 #pbody{max-height:86vh;overflow:auto;min-width:300px;background:#c6c6c6;color:#222;border:3px solid #1b1b1b;padding:12px;text-align:left}
@@ -45,10 +45,16 @@ input{width:120px;text-transform:uppercase}
 .tbtn{background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:8px;font:bold 12px monospace;display:flex;align-items:center;justify-content:center;margin:0;padding:0;text-shadow:1px 1px #000}
 .tbtn.active{background:rgba(255,255,255,.28);border-color:#fff}
 .moveRightCluster{position:absolute;right:14px;bottom:68px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:auto}
+.jumpRow{display:flex;gap:8px;align-items:center}
 .jumpBigBtn{width:68px;height:54px}
+.sprintBtn{width:64px;height:54px;font-size:10px}
 .actionRow{display:flex;gap:8px}
-.topTouchBar{position:absolute;top:32px;right:10px;display:flex;gap:6px;pointer-events:auto}
-.miniBtn{width:auto;height:34px;padding:0 10px;font-size:11px;margin:0}
+.topTouchBar{position:absolute;top:30px;right:10px;display:flex;gap:6px;pointer-events:auto}
+.miniBtn{width:auto;height:32px;padding:0 9px;font-size:11px;margin:0}
+/* -- estilos da lista de jogadores no painel de teleporte do host (ass: gemini) */
+.tpRow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#9e9e9e;border:2px solid #444;padding:6px 8px;margin:6px 0;color:#111}
+.tpBtns{display:flex;gap:4px}
+.tpBtns button{width:auto;margin:0;padding:5px 8px;font-size:11px}
 </style>
 </head>
 <body>
@@ -78,15 +84,17 @@ input{width:120px;text-transform:uppercase}
 <div id="msg"></div>
 <div id="info"></div>
 <div id="pcTutorial">
-<b>Controles PC:</b> WASD andar · Espaço pular/subir · Shift agachar/descer<br>
-Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 hotbar · E inventário · F5 câmera
+<b>Controles PC:</b> WASD andar · Ctrl correr · Espaço pular/subir · Shift agachar/descer<br>
+Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 hotbar · E inv · T tp · F5 câmera
 </div>
 <div id="stats"></div>
 <div id="hot"></div>
 </div>
 
+<!-- -- botão de correr ao lado do pulo e botão TP compacto no topo para o host no celular (ass: gemini) -->
 <div id="touchControls">
 <div class="topTouchBar">
+<button class="tbtn miniBtn" id="tpTouchBtn" style="display:none" onclick="openTpPanel()">TP</button>
 <button class="tbtn miniBtn" onclick="togglePanel(false)">INV (E)</button>
 <button class="tbtn miniBtn" onclick="view3=!view3">F5 CÂM</button>
 </div>
@@ -96,7 +104,10 @@ Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 h
 <div></div><button class="tbtn" data-key="s">▼</button><div></div>
 </div>
 <div class="moveRightCluster">
+<div class="jumpRow">
+<button class="tbtn sprintBtn" id="sprintBtn">CORRER</button>
 <button class="tbtn jumpBigBtn" id="jumpBtn">PULO</button>
+</div>
 <div class="actionRow" id="creativeVertRow" style="display:none">
 <button class="tbtn miniBtn" data-key=" ">▲ SUBIR</button>
 <button class="tbtn miniBtn" data-key="shift">▼ DESCER</button>
@@ -104,7 +115,7 @@ Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 h
 </div>
 </div>
 
-<div id="pause"><div>Clique para continuar<br><small>E = inventário · Esc = pausa · F5 = 3ª pessoa</small></div></div>
+<div id="pause"><div>Clique para continuar<br><small>E = inventário · T = teleporte (host) · Esc = pausa · F5 = 3ª pessoa</small></div></div>
 <div id="panel"><div id="pbody"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -112,25 +123,30 @@ Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 h
 <script>
 const CS=16,CH=32,RD=3,DAY=420,NIGHT=300,TOT=DAY+NIGHT;
 const $=i=>document.getElementById(i);
-// clamp: limita valor entre a e b
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-// norm: normaliza ângulo para -PI..PI
 const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
-// lerpA: interpola ângulos pelo caminho curto
 const lerpA=(a,b,t)=>a+norm(b-a)*t;
-// hsh: pseudo-aleatório 0..1 a partir de coordenadas e semente
 const hsh=(x,z,s)=>{const h=Math.sin(x*127.1+z*311.7+s*74.7)*43758.5453;return h-Math.floor(h)};
-// vn: ruído suave para o relevo
 const vn=(x,z)=>{const xi=Math.floor(x),zi=Math.floor(z),u0=x-xi,v0=z-zi,u=u0*u0*(3-2*u0),v=v0*v0*(3-2*v0);const a=hsh(xi,zi,1),b=hsh(xi+1,zi,1),c=hsh(xi,zi+1,1),d=hsh(xi+1,zi+1,1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
-// height: altura do terreno em (x,z)
 const height=(x,z)=>Math.floor(10+vn(x/24,z/24)*10+vn(x/7,z/7)*3);
-// água: ids 20..27 = nível 1..8 (27 = fonte cheia)
+// -- ruído 3D simples para escavar cavernas subterrâneas com carvão e ferro (ass: gemini)
+const hsh3=(x,y,z,s)=>{const h=Math.sin(x*127.1+y*269.5+z*311.7+s*74.7)*43758.5453;return h-Math.floor(h)};
+const vn3=(x,y,z,s)=>{
+ const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z);
+ const u0=x-xi,v0=y-yi,w0=z-zi;
+ const u=u0*u0*(3-2*u0),v=v0*v0*(3-2*v0),w=w0*w0*(3-2*w0);
+ const c000=hsh3(xi,yi,zi,s),c100=hsh3(xi+1,yi,zi,s),c010=hsh3(xi,yi+1,zi,s),c110=hsh3(xi+1,yi+1,zi,s);
+ const c001=hsh3(xi,yi,zi+1,s),c101=hsh3(xi+1,yi,zi+1,s),c011=hsh3(xi,yi+1,zi+1,s),c111=hsh3(xi+1,yi+1,zi+1,s);
+ const x00=c000+(c100-c000)*u,x10=c010+(c110-c010)*u,x01=c001+(c101-c001)*u,x11=c011+(c111-c011)*u;
+ const y0=x00+(x10-x00)*v,y1=x01+(x11-x01)*v;
+ return y0+(y1-y0)*w;
+};
+const isCave=(gx,y,gz,h)=>y>=2&&y<=h-3&&Math.abs(vn3(gx/10,y/7,gz/10,19)-.5)<.065;
+
 const isWater=id=>id>=20&&id<=27;
 const wLvl=id=>id-19;
-// isSolid: bloco que bloqueia o jogador
 const isSolid=id=>id!==0&&!isWater(id)&&id!==38;
 
-// blocos (f = [topo, lateral, base] no atlas 5x5)
 const B={
 1:{n:'Grama',f:[0,1,2],h:.6,c:'#5a9a3a',d:2},
 2:{n:'Terra',f:[2,2,2],h:.5,c:'#8a5a33'},
@@ -149,7 +165,6 @@ const B={
 15:{n:'Cama',f:[18,19,10],h:.6,c:'#c42e2e'},
 38:{n:'Tocha',h:.1,c:'#ffbe3b'}
 };
-// itens (não colocáveis)
 const I={
 30:{n:'Carne crua',c:'#c95f5f'},
 31:{n:'Picareta de madeira',c:'#b8864b',tool:'pick',dmg:2},
@@ -160,7 +175,6 @@ const I={
 36:{n:'Ferro',c:'#d8c2a0'},
 37:{n:'Graveto',c:'#9e6b38'}
 };
-// receitas: table=true só na bancada
 const RECIPES=[
 {n:'4 Tábuas (1 tronco)',need:{4:1},out:[9,4]},
 {n:'4 Gravetos (2 tábuas)',need:{9:2},out:[37,4]},
@@ -175,7 +189,6 @@ const RECIPES=[
 const colOf=id=>(B[id]||I[id]||{c:'#888'}).c;
 const nameOf=id=>(B[id]||I[id]||{n:''}).n;
 
-// makeAtlas: texturas pixel 16x em grade 5x5 (80x80)
 function makeAtlas(){
  const cv=document.createElement('canvas');cv.width=cv.height=80;const g=cv.getContext('2d');
  const rnd=a=>(Math.random()-.5)*a;
@@ -206,22 +219,64 @@ function makeAtlas(){
  const t=new THREE.CanvasTexture(cv);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
 
-// cena
+// -- texturas pixeladas do sol e da meia-lua com crateras (ass: gemini)
+function makeSunTex(){
+ const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');
+ g.clearRect(0,0,32,32);
+ g.fillStyle='rgba(255,215,65,0.32)';g.fillRect(3,3,26,26);
+ g.fillStyle='#ffdf4d';g.fillRect(7,7,18,18);
+ g.fillStyle='#fff8b0';g.fillRect(10,10,12,12);
+ const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
+}
+function makeHalfMoonTex(){
+ const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
+ g.clearRect(0,0,16,16);
+ const rows=[
+  '.......######...',
+  '.....########...',
+  '....#########...',
+  '...##########...',
+  '...##########...',
+  '..###########...',
+  '..###########...',
+  '..###########...',
+  '..###########...',
+  '...##########...',
+  '...##########...',
+  '....#########...',
+  '.....########...',
+  '.......######...',
+  '................',
+  '................'
+ ];
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+  if(rows[y][x]!=='#')continue;
+  g.fillStyle=(x===12||y===1||y===13)?'#cfd5e0':'#eef2f7';
+  g.fillRect(x,y,1,1);
+ }
+ for(const [cx,cy,w,h] of [[7,4,2,2],[10,7,2,2],[6,9,2,1],[9,11,2,1]]){
+  g.fillStyle='#b6becb';g.fillRect(cx,cy,w,h);
+  g.fillStyle='#d8dee8';g.fillRect(cx,cy,w,1);
+ }
+ const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
+}
+
 const cv=document.createElement('canvas');
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 document.body.insertBefore(renderer.domElement,$('deviceGate'));
 const scene=new THREE.Scene();
-const skyDay=new THREE.Color(0x9cc8ff),skySunset=new THREE.Color(0xe88b5a),skyNight=new THREE.Color(0x16223d);
-scene.background=skyDay.clone();scene.fog=new THREE.Fog(0x9cc8ff,40,90);
+// -- céu noturno mais claro e equilibrado para manter o mapa visível à noite (ass: gemini)
+const skyDay=new THREE.Color(0x9cc8ff),skySunset=new THREE.Color(0xe88b5a),skyNight=new THREE.Color(0x23355c);
+scene.background=skyDay.clone();scene.fog=new THREE.Fog(0x9cc8ff,42,96);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,220);camera.rotation.order='YXZ';
 const ambLight=new THREE.AmbientLight(0xffffff,.85);scene.add(ambLight);
 const sunLight=new THREE.DirectionalLight(0xffffff,.5);scene.add(sunLight);
-// circleTex: textura circular pixel para sol e lua
-function circleTex(col,r){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle=col;g.beginPath();g.arc(16,16,r,0,7);g.fill();const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t}
-const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:circleTex('#ffe066',14),fog:false,depthWrite:false}));
-const moonSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:circleTex('#e9eef6',11),fog:false,depthWrite:false}));
-sunSprite.scale.set(14,14,1);moonSprite.scale.set(12,12,1);scene.add(sunSprite,moonSprite);
+
+const sunSprite=new THREE.Mesh(new THREE.PlaneGeometry(14,14),new THREE.MeshBasicMaterial({map:makeSunTex(),transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+const moonSprite=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshBasicMaterial({map:makeHalfMoonTex(),transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+scene.add(sunSprite,moonSprite);
+
 const atlasTex=makeAtlas();
 const blockMat=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,side:THREE.DoubleSide});
 const waterMat=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide});
@@ -231,7 +286,6 @@ const crack=new THREE.Mesh(new THREE.BoxGeometry(1.02,1.02,1.02),new THREE.MeshB
 crack.visible=false;scene.add(crack);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
 
-// blockGeo: geometria de um cubo com UVs do atlas 5x5 (usada em ícones e na mão)
 function blockGeo(id,size=1){
  const f=B[id].f;
  const FC=[[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[0,0,0],[1,0,0],[1,0,1]],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]];
@@ -250,7 +304,6 @@ function blockGeo(id,size=1){
  g.setIndex(Ix);return g;
 }
 
-// getIcon: renderiza um bloco em 3D e guarda como imagem para o inventário
 const iconCache=new Map();let iR=null,iS=null,iC=null;
 function getIcon(id){
  if(iconCache.has(id))return iconCache.get(id);
@@ -259,7 +312,6 @@ function getIcon(id){
  const out=document.createElement('canvas');out.width=out.height=48;out.getContext('2d').drawImage(iR.domElement,0,0);
  iconCache.set(id,out);return out;
 }
-// itemEl: ícone de item (tocha, picareta, espada ou bolinha colorida)
 function itemEl(id){
  if(id===38){const c=document.createElement('canvas');c.width=c.height=48;const g=c.getContext('2d');g.fillStyle='#8b5a2b';g.fillRect(20,18,6,26);g.fillStyle='#ffcf40';g.fillRect(18,8,10,10);return c}
  if(I[id]&&I[id].tool){
@@ -271,13 +323,11 @@ function itemEl(id){
  }
  const dot=document.createElement('div');dot.className='itemDot';dot.style.background=colOf(id);dot.title=nameOf(id);return dot;
 }
-// iconNode: escolhe o ícone certo para um id (bloco 3D ou item)
 function iconNode(id){
  if(B[id]&&B[id].f){const c=document.createElement('canvas');c.width=c.height=48;c.getContext('2d').drawImage(getIcon(id),0,0);return c}
  return itemEl(id);
 }
 
-// mão em primeira pessoa
 const handPivot=new THREE.Group();handPivot.position.set(.44,-.33,-.52);camera.add(handPivot);scene.add(camera);
 const skinM=new THREE.MeshLambertMaterial({color:0xecbe96}),sleeveM=new THREE.MeshLambertMaterial({color:0x18a8a8});
 const arm=new THREE.Group();arm.rotation.set(Math.PI*.36,.06,-.08);
@@ -296,7 +346,6 @@ const tF=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,.11),new THREE.MeshBasicMa
 heldTorch.add(tS,tF);heldTorch.position.set(-.03,-.14,-.08);heldTorch.rotation.set(.28,0,-.12);handPivot.add(heldTorch);
 heldBlock.visible=heldTool.visible=heldTorch.visible=false;
 let lastHeld=-1;
-// syncHeld: mostra na mão o bloco, a ferramenta ou a tocha selecionados
 function syncHeld(){
  const s=P.hot[P.sel],id=s?s.id:0;
  const blk=!!(B[id]&&B[id].f),tool=!!(I[id]&&I[id].tool),torch=id===38;
@@ -307,19 +356,30 @@ function syncHeld(){
  lastHeld=id;
 }
 
-// mundo
+// -- cavernas com minérios extras, sombra de blocos acima e luz de tocha (ass: gemini)
 const chunks=new Map(),mods=new Map(),mobs=new Map(),others=new Map(),torches=new Map(),waterSet=new Set();
 const ck=(cx,cz)=>cx+','+cz;
-// getB: id do bloco na posição global (0 = ar ou chunk não carregado)
 function getB(x,y,z){if(y<0||y>=CH)return 0;const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));if(!c)return 0;return c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]}
-// genData: gera blocos de um chunk (terreno, lagos de água, árvores) e aplica alterações salvas
+function hasOverheadShade(x,y,z){
+ for(let yy=y+1;yy<CH;yy++){
+  const b=getB(x,yy,z);
+  if(isSolid(b)&&b!==11)return true;
+ }
+ return false;
+}
 function genData(cx,cz){
  const d=new Uint8Array(CS*CH*CS),ix=(lx,y,lz)=>(y*CS+lz)*CS+lx;
  for(let lx=0;lx<CS;lx++)for(let lz=0;lz<CS;lz++){
   const gx=cx*CS+lx,gz=cz*CS+lz,h=height(gx,gz);
   for(let y=0;y<=h;y++){
+   if(isCave(gx,y,gz,h)){d[ix(lx,y,lz)]=0;continue}
    let t=y===h?(h<=11?6:1):(y>=h-3?(h<=11?6:2):3);
-   if(t===3){const r=hsh(gx*7+y,gz*13,5);if(r<.02)t=7;else if(r<.035)t=8}
+   if(t===3){
+    const r=hsh(gx*7+y,gz*13,5);
+    const nearCave=isCave(gx+1,y,gz,h)||isCave(gx-1,y,gz,h)||isCave(gx,y+1,gz,h)||isCave(gx,y-1,gz,h)||isCave(gx,y,gz+1,h)||isCave(gx,y,gz-1,h);
+    if(r<(nearCave?.075:.025))t=7;
+    else if(r<(nearCave?.125:.042))t=8;
+   }
    d[ix(lx,y,lz)]=t;
   }
  }
@@ -340,7 +400,6 @@ function genData(cx,cz){
  for(const [k,v] of mods){const [x,y,z]=k.split(',').map(Number);if(Math.floor(x/CS)===cx&&Math.floor(z/CS)===cz)d[ix(x-cx*CS,y,z-cz*CS)]=v}
  return d;
 }
-// buildMesh: monta a malha sólida e a malha transparente da água do chunk
 function buildMesh(c){
  const S={p:[],u:[],c:[],i:[],n:0},W={p:[],u:[],c:[],i:[],n:0};
  const FC=[[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[0,0,0],[1,0,0],[1,0,1]],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]];
@@ -351,13 +410,16 @@ function buildMesh(c){
   const wat=isWater(id);
   if(!wat&&!(B[id]&&B[id].f))continue;
   const gx=c.cx*CS+lx,gz=c.cz*CS+lz,f=wat?[17,17,17]:B[id].f,hT=wat?wLvl(id)/9:1;
+  const shaded=!wat&&hasOverheadShade(gx,y,gz);
   for(let fi=0;fi<6;fi++){
    const [dx,dy,dz]=FN[fi],nb=getB(gx+dx,y+dy,gz+dz);
    if(wat){if(isWater(nb)||isSolid(nb))continue}
    else if(isSolid(nb))continue;
    const t=fi===2?f[0]:fi===3?f[2]:f[1],tc=t%5,tr=Math.floor(t/5);
    const u0=tc/5,u1=(tc+1)/5,v1=1-tr/5,v0=1-(tr+1)/5;
-   const uvs=[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],cr=FC[fi],s=SH[fi];
+   const uvs=[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],cr=FC[fi];
+   let s=SH[fi];
+   if(shaded)s*=(fi===2?.58:.72);
    const M=wat?W:S;
    for(let k=0;k<4;k++){const q=cr[k];M.p.push(lx+q[0],y+(wat?q[1]*hT:q[1]),lz+q[2]);M.u.push(uvs[k][0],uvs[k][1]);M.c.push(s,s,s)}
    M.i.push(M.n,M.n+1,M.n+2,M.n,M.n+2,M.n+3);M.n+=4;
@@ -369,33 +431,39 @@ function buildMesh(c){
  c.mesh.position.set(c.cx*CS,0,c.cz*CS);c.wm.position.copy(c.mesh.position);scene.add(c.mesh,c.wm);
 }
 const rb=(cx,cz)=>{const c=chunks.get(ck(cx,cz));if(c)buildMesh(c)};
-// syncTorch: cria ou remove o modelo 3D da tocha
 function syncTorch(x,y,z,old,id){
  const k=x+','+y+','+z;
- if(old===38&&id!==38&&torches.has(k)){scene.remove(torches.get(k));torches.delete(k)}
+ if(old===38&&id!==38&&torches.has(k)){
+  const tObj=torches.get(k);
+  scene.remove(tObj.grp,tObj.light);
+  torches.delete(k);
+ }
  if(id===38&&!torches.has(k)){
   const g=new THREE.Group();
   const s=new THREE.Mesh(new THREE.BoxGeometry(.12,.6,.12),new THREE.MeshLambertMaterial({color:0x9e6b38}));
   const f=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.16),new THREE.MeshBasicMaterial({color:0xffcf40}));f.position.y=.4;
-  g.add(s,f);g.position.set(x+.5,y+.3,z+.5);scene.add(g);torches.set(k,g);
+  g.add(s,f);g.position.set(x+.5,y+.3,z+.5);
+  const pt=new THREE.PointLight(0xffb84d,1.4,11,1.4);
+  pt.position.set(x+.5,y+.75,z+.5);
+  scene.add(g,pt);
+  torches.set(k,{grp:g,light:pt,x,y,z});
  }
 }
-// markWater: registra uma célula de água para a simulação de escoamento
 const markWater=(x,y,z)=>{if(isWater(getB(x,y,z)))waterSet.add(x+','+y+','+z)};
-// setBlk: altera um bloco, atualiza malhas e a água em volta e envia a mudança no multiplayer
 function setBlk(x,y,z,id,net){
  if(y<0||y>=CH)return;
  const old=getB(x,y,z);
  mods.set(x+','+y+','+z,id);
  const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));
  if(c){c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]=id;buildMesh(c)}
+ // -- atualiza coluna para sombra de blocos colocados/removidos acima (ass: gemini)
+ if(c)for(let yy=0;yy<y;yy++)if(c.d[(yy*CS+(z-cz*CS))*CS+(x-cx*CS)]){buildMesh(c);break}
  const lx=x-cx*CS,lz=z-cz*CS;
  if(lx===0)rb(cx-1,cz);if(lx===CS-1)rb(cx+1,cz);if(lz===0)rb(cx,cz-1);if(lz===CS-1)rb(cx,cz+1);
  syncTorch(x,y,z,old,id);
  for(const [dx,dy,dz] of [[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])markWater(x+dx,y+dy,z+dz);
  if(net)send({t:'blk',x,y,z,id});
 }
-// applyMods: aplica alterações recebidas do host e reconstrói só os chunks afetados
 function applyMods(list){
  const dirty=new Set();
  for(const [k,v] of list){
@@ -406,7 +474,6 @@ function applyMods(list){
  }
  for(const c of dirty)buildMesh(c);
 }
-// loadChunk: gera o chunk, a malha, os mobs, as tochas salvas e registra a água
 function loadChunk(cx,cz){
  const c={cx,cz,d:genData(cx,cz),mesh:null,wm:null,ms:[]};
  chunks.set(ck(cx,cz),c);buildMesh(c);spawnMobs(c);
@@ -417,9 +484,7 @@ function loadChunk(cx,cz){
  for(const [k,v] of mods)if(v===38){const [x,y,z]=k.split(',').map(Number);if(Math.floor(x/CS)===cx&&Math.floor(z/CS)===cz)syncTorch(x,y,z,0,38)}
  rb(cx-1,cz);rb(cx+1,cz);rb(cx,cz-1);rb(cx,cz+1);
 }
-// unloadChunk: remove o chunk da cena e seus mobs
 function unloadChunk(c){scene.remove(c.mesh,c.wm);c.mesh.geometry.dispose();c.wm.geometry.dispose();chunks.delete(ck(c.cx,c.cz));for(const k of c.ms){const m=mobs.get(k);if(m)killMob(m,false)}}
-// updChunks: carrega até 2 chunks por frame perto do jogador e descarrega os distantes
 function updChunks(){
  const pcx=Math.floor(P.x/CS),pcz=Math.floor(P.z/CS);let n=0;
  for(let r=0;r<=RD&&n<2;r++)for(let dx=-r;dx<=r&&n<2;dx++)for(let dz=-r;dz<=r&&n<2;dz++){
@@ -428,7 +493,6 @@ function updChunks(){
  }
  for(const c of [...chunks.values()])if(Math.max(Math.abs(c.cx-pcx),Math.abs(c.cz-pcz))>RD+1)unloadChunk(c);
 }
-// flowWater: a água cai (nível 8) ou escorre de degrau em degrau, perdendo um nível por passo (só host ou single player)
 function flowWater(){
  if(client&&!isHost){waterSet.clear();return}
  const loaded=(x,z)=>chunks.has(ck(Math.floor(x/CS),Math.floor(z/CS)));
@@ -446,9 +510,8 @@ function flowWater(){
  }
 }
 
-// mobs: vaca, porco e ovelha, 3 por chunk, posições determinísticas
+// mobs pacíficos + zumbis noturnos que andam igual ao jogador
 const SHAPE={cow:[0xf1efe9,0x5a3a20],pig:[0xf2a7b0,0xe58a96],sheep:[0xf4f4f4,0x333333]};
-// makeAnimal: modelo 3D do animal com corpo, cabeça e 4 patas
 function makeAnimal(kind){
  const [bc,hc]=SHAPE[kind],M=c=>new THREE.MeshLambertMaterial({color:c}),g=new THREE.Group(),legs=[];
  const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.6,.5),M(bc));body.position.y=.65;g.add(body);
@@ -459,7 +522,19 @@ function makeAnimal(kind){
  }
  return{g,legs,body};
 }
-// spawnMobs: cria 3 animais determinísticos no chunk
+// -- modelo humanoide para zumbi (cabeça, tronco, braços estendidos e pernas igual jogador) (ass: gemini)
+function makeZombieRig(){
+ const M=c=>new THREE.MeshLambertMaterial({color:c});
+ const skin=M(0x528c46),shirt=M(0x2c7a82),pants=M(0x283668);
+ const g=new THREE.Group();
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),skin);head.position.y=1.75;g.add(head);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.25),shirt);body.position.y=1.125;g.add(body);
+ const limb=(x,y,mat)=>{const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.75,.25),mat);m.position.y=-.375;p.add(m);g.add(p);return p};
+ const la=limb(-.375,1.5,skin),ra=limb(.375,1.5,skin),ll=limb(-.125,.75,pants),rl=limb(.125,.75,pants);
+ la.rotation.x=-1.35;ra.rotation.x=-1.35;
+ return{g,la,ra,ll,rl,body};
+}
+let zomSpawnT=0;
 function spawnMobs(c){
  const kinds=['cow','pig','sheep'];
  for(let i=0;i<3;i++){
@@ -470,17 +545,39 @@ function spawnMobs(c){
   c.ms.push(k);
  }
 }
-// killMob: remove o mob e avisa os outros jogadores
+function spawnNightZombie(){
+ const sim=!client||isHost;
+ if(!sim||!isNight())return;
+ const zCount=[...mobs.values()].filter(m=>m.kind==='zombie').length;
+ if(zCount>=6)return;
+ const ang=Math.random()*Math.PI*2,dist=14+Math.random()*10;
+ const zx=P.x+Math.cos(ang)*dist,zz=P.z+Math.sin(ang)*dist;
+ const k='z_'+Date.now()+'_'+Math.floor(Math.random()*999);
+ const rig=makeZombieRig();scene.add(rig.g);
+ mobs.set(k,{k,kind:'zombie',g:rig.g,rig,body:rig.body,x:zx,z:zz,y:0,tx:zx,tz:zz,r:0,w:0,mv:false,hp:5,hitT:0,atkCd:0});
+}
 function killMob(m,net){scene.remove(m.g);mobs.delete(m.k);if(net)send({t:'mkill',k:m.k})}
-// updMobs: anda os mobs (host/single) ou segue a posição recebida, e anima as patas e o flash de dano
 function updMobs(dt){
  const sim=!client||isHost;
- for(const m of mobs.values()){
+ if(sim&&isNight()){zomSpawnT+=dt;if(zomSpawnT>=4.5){zomSpawnT=0;spawnNightZombie()}}
+ for(const m of [...mobs.values()]){
+  if(m.kind==='zombie'&&!isNight()&&sim){killMob(m,true);continue}
   if(sim){
-   m.cd-=dt;
-   if(m.cd<=0){m.cd=2+Math.random()*3;if(Math.random()<.5){m.tx=m.hx+(Math.random()-.5)*8;m.tz=m.hz+(Math.random()-.5)*8}else{m.tx=m.x;m.tz=m.z}}
-   const dx=m.tx-m.x,dz=m.tz-m.z,d=Math.hypot(dx,dz);m.mv=d>.15;
-   if(m.mv){const s=Math.min(d,dt);m.x+=dx/d*s;m.z+=dz/d*s;m.r=Math.atan2(-dx,-dz);m.w+=dt*8}
+   if(m.kind==='zombie'){
+    const dx=P.x-m.x,dz=P.z-m.z,d=Math.hypot(dx,dz);
+    m.mv=d>1.1&&d<28;
+    if(d<28){m.r=Math.atan2(-dx,-dz)}
+    if(m.mv){const s=Math.min(d,dt*3.1);m.x+=dx/d*s;m.z+=dz/d*s;m.w+=dt*9}
+    m.atkCd=Math.max(0,(m.atkCd||0)-dt);
+    if(d<1.45&&Math.abs(P.y-m.y)<1.8&&m.atkCd<=0&&mode==='survival'){
+     m.atkCd=1.1;P.hp=Math.max(0,P.hp-2);msg('Um zumbi atacou você!');
+    }
+   }else{
+    m.cd-=dt;
+    if(m.cd<=0){m.cd=2+Math.random()*3;if(Math.random()<.5){m.tx=m.hx+(Math.random()-.5)*8;m.tz=m.hz+(Math.random()-.5)*8}else{m.tx=m.x;m.tz=m.z}}
+    const dx=m.tx-m.x,dz=m.tz-m.z,d=Math.hypot(dx,dz);m.mv=d>.15;
+    if(m.mv){const s=Math.min(d,dt);m.x+=dx/d*s;m.z+=dz/d*s;m.r=Math.atan2(-dx,-dz);m.w+=dt*8}
+   }
   }else{
    m.x+=(m.tx-m.x)*Math.min(1,dt*5);m.z+=(m.tz-m.z)*Math.min(1,dt*5);
    m.mv=Math.hypot(m.tx-m.x,m.tz-m.z)>.1;if(m.mv)m.w+=dt*8;
@@ -488,13 +585,18 @@ function updMobs(dt){
   if(m.hitT>0){m.hitT=Math.max(0,m.hitT-dt);m.body.material.emissive.setHex(m.hitT>0?0x771111:0)}
   m.y=height(Math.floor(m.x),Math.floor(m.z))+1;
   m.g.position.set(m.x,m.y,m.z);m.g.rotation.y=m.r+Math.PI;
-  const sw=m.mv?Math.sin(m.w)*.6:0;m.legs.forEach((l,i)=>l.rotation.x=i%3===0?sw:-sw);
+  if(m.kind==='zombie'&&m.rig){
+   const sw=m.mv?Math.sin(m.w)*.75:0;
+   m.rig.ll.rotation.x=sw;m.rig.rl.rotation.x=-sw;
+   m.rig.la.rotation.x=-1.35-sw*.25;m.rig.ra.rotation.x=-1.35+sw*.25;
+  }else if(m.legs){
+   const sw=m.mv?Math.sin(m.w)*.6:0;m.legs.forEach((l,i)=>l.rotation.x=i%3===0?sw:-sw);
+  }
  }
 }
 
-// personagem (Steve) com cabeça separada do corpo
+// personagem
 let FACE=null;
-// faceTex: rosto pixel do personagem
 function faceTex(){
  const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
  g.fillStyle='#ecbe96';g.fillRect(0,0,16,16);g.fillStyle='#46301a';g.fillRect(0,0,16,4);
@@ -502,7 +604,6 @@ function faceTex(){
  g.fillStyle='#7a3a2a';g.fillRect(5,12,6,1);
  const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
-// makeRig: modelo do personagem (cabeça no pescoço, corpo, braços e pernas com pivô)
 function makeRig(){
  const M=c=>new THREE.MeshLambertMaterial({color:c});
  FACE=FACE||faceTex();
@@ -513,7 +614,6 @@ function makeRig(){
  const part=(x,y,mat)=>{const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.75,.25),mat);m.position.y=-.375;p.add(m);g.add(p);return p};
  return{g,neck,body,la:part(-.375,1.5,shirt),ra:part(.375,1.5,shirt),ll:part(-.125,.75,pants),rl:part(.125,.75,pants)};
 }
-// poseRig: posiciona o personagem, gira corpo e cabeça e anima braços e pernas (com agachar)
 function poseRig(r,x,y,z,by,hy,hp,wk,ph,cr){
  r.g.position.set(x,y,z);r.g.rotation.y=by+Math.PI;
  const dr=cr?.18:0;
@@ -524,38 +624,30 @@ function poseRig(r,x,y,z,by,hy,hp,wk,ph,cr){
  r.ll.rotation.x=(cr?-.42:0)+sw;r.rl.rotation.x=(cr?-.42:0)-sw;
  r.la.rotation.x=-sw-(cr?.15:0);r.ra.rotation.x=sw-(cr?.15:0);
 }
-// getO: devolve (ou cria) o personagem de outro jogador
 function getO(id){
  let o=others.get(id);
  if(!o){const rig=makeRig();scene.add(rig.g);o={rig,x:0,y:0,z:0,tx:0,ty:0,tz:0,by:0,hy:0,hp:0,wk:false,ph:0,cr:false,n:true};others.set(id,o)}
  return o;
 }
 
-// estado do jogador
-const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,walk:false,crouch:false,crouchAmt:0,ph:0,hp:20,hunger:20,hot:[],sel:0};
-let deviceType='pc',mode='survival',playing=false,panelOpen=false,panelTable=false,pickedSlot=null,view3=false,hold=false,brk={k:'',p:0};
-let netT=0,mobT=0,tT=0,msgT=0,swingT=0,skyClock=0;
+const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,walk:false,sprint:false,crouch:false,crouchAmt:0,ph:0,hp:20,hunger:20,hot:[],sel:0};
+let deviceType='pc',mode='survival',playing=false,panelOpen=false,panelMode='inv',pickedSlot=null,view3=false,hold=false,brk={k:'',p:0};
+let netT=0,mobT=0,tT=0,msgT=0,swingT=0,skyClock=0,lastWTap=0;
 let client=null,isHost=false,room='',topic='';
 const MY_ID='p'+Math.random().toString(36).slice(2,8);
 const keys={};
 const localRig=makeRig();scene.add(localRig.g);localRig.g.visible=false;
-// count: quantidade total de um item no inventário
 const count=id=>P.hot.reduce((a,s)=>a+(s&&s.id===id?s.n:0),0);
-// tierOK: verifica se o jogador tem a ferramenta exigida pelo bloco
 const tierOK=req=>!req||(req==='wood'?count(31)+count(32)>0:count(32)>0);
-// isNight: se é noite no ciclo do dia
 const isNight=()=>skyClock%TOT>=DAY;
-// hitable: blocos que o raio consegue acertar (sólidos e tochas)
 const hitable=id=>isSolid(id)||id===38;
 
-// hit: colisão do corpo do jogador com blocos sólidos
 function hit(){
  const hB=P.crouch?1.45:1.79;
  const x0=Math.floor(P.x-.3),x1=Math.floor(P.x+.29),y0=Math.floor(P.y),y1=Math.floor(P.y+hB),z0=Math.floor(P.z-.3),z1=Math.floor(P.z+.29);
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)if(isSolid(getB(x,y,z)))return true;
  return false;
 }
-// ray: raio DDA dos olhos do jogador; devolve o bloco acertado e a célula anterior
 function ray(){
  const eyeY=P.y+(P.crouch?1.25:1.6);
  const s=Math.sin(P.yaw),c=Math.cos(P.yaw),cp=Math.cos(P.pitch);
@@ -572,7 +664,6 @@ function ray(){
  }
  return null;
 }
-// mobInFront: mob mais perto que está na mira (até 4 blocos)
 function mobInFront(){
  const eyeY=P.y+(P.crouch?1.25:1.6);
  const fx=-Math.sin(P.yaw)*Math.cos(P.pitch),fy=Math.sin(P.pitch),fz=-Math.cos(P.yaw)*Math.cos(P.pitch);
@@ -580,33 +671,27 @@ function mobInFront(){
  for(const m of mobs.values()){const vx=m.x-P.x,vy=m.y+.5-eyeY,vz=m.z-P.z,d=Math.hypot(vx,vy,vz);if(d<bd&&(vx*fx+vy*fy+vz*fz)/d>.9){bd=d;best=m}}
  return best;
 }
-// weaponDmg: dano da melhor ferramenta/arma na hotbar
 function weaponDmg(){let d=1;for(const s of P.hot)if(s&&I[s.id]&&I[s.id].dmg)d=Math.max(d,I[s.id].dmg);return d}
-// hitMob: dá dano no mob; se morrer, dá carne ou lã na sobrevivência
 function hitMob(m){
  swing();
  m.hp-=mode==='creative'?99:weaponDmg();m.hitT=.18;
- if(m.hp<=0){killMob(m,true);if(mode==='survival'){const [id,n]={cow:[30,2],pig:[30,1],sheep:[13,1]}[m.kind];addItem(id,n)}}
+ if(m.hp<=0){killMob(m,true);if(mode==='survival'&&m.kind!=='zombie'){const [id,n]={cow:[30,2],pig:[30,1],sheep:[13,1]}[m.kind];addItem(id,n)}}
 }
-// brkBlock: quebra o bloco e entrega o drop na sobrevivência
 function brkBlock(t){
  const id=getB(t.x,t.y,t.z),dr=B[id].d===undefined?id:B[id].d;
  if(mode==='survival'&&dr)addItem(dr,1);
  setBlk(t.x,t.y,t.z,0,true);
 }
-// swing: dispara a animação do braço
 function swing(){swingT=.22}
-// leftClick: ataca mob ou (no criativo) quebra o bloco na mira
 function leftClick(){
  swing();
  const m=mobInFront();if(m){hitMob(m);return}
  if(mode==='creative'){const t=ray();if(t)setBlk(t.x,t.y,t.z,0,true)}
 }
-// rightClick: abre bancada, dorme na cama à noite, come carne, coloca bloco/tocha
 function rightClick(){
  swing();
  const t=ray(),tid=t?getB(t.x,t.y,t.z):0;
- if(tid===14){togglePanel(true);return}
+ if(tid===14){togglePanel('table');return}
  if(tid===15){if(isNight())sleep(false);else msg('Você só pode dormir à noite!');return}
  const s=P.hot[P.sel];if(!s)return;
  if(s.id===30&&mode==='survival'){if(P.hunger<20){P.hunger=Math.min(20,P.hunger+6);consume(30,1)}return}
@@ -619,22 +704,18 @@ function rightClick(){
  if(mode==='survival'){if(s.n<=0)return;consume(bid,1)}
  setBlk(x,y,z,bid,true);renderHot();
 }
-// sleep: pula para o próximo amanhecer e sincroniza com o outro jogador
 function sleep(fromNet){
  skyClock=(Math.floor(skyClock/TOT)+1)*TOT;updSky();
  msg('Bom dia! Vocês dormiram até o amanhecer.');
  if(!fromNet)send({t:'sleep',skyClock});
 }
-// addItem: adiciona itens na hotbar com empilhamento (ferramentas não empilham)
 function addItem(id,n=1){
  const tool=!!(I[id]&&I[id].tool),max=tool?1:64;
  for(let i=0;i<9&&!tool&&n>0;i++){const s=P.hot[i];if(s&&s.id===id&&s.n<max){const t=Math.min(max-s.n,n);s.n+=t;n-=t}}
  for(let i=0;i<9&&n>0;i++){if(!P.hot[i]){const t=Math.min(max,n);P.hot[i]={id,n:t};n-=t}}
  renderHot();
 }
-// consume: remove quantidade de um item do inventário
 function consume(id,n){for(let i=0;i<9&&n>0;i++){const s=P.hot[i];if(s&&s.id===id){const t=Math.min(s.n,n);s.n-=t;n-=t;if(s.n<=0)P.hot[i]=null}}renderHot()}
-// renderHot: desenha a hotbar de 9 slots
 function renderHot(){
  const hotEl=$('hot');hotEl.innerHTML='';
  P.hot.forEach((s,i)=>{
@@ -649,37 +730,39 @@ function renderHot(){
  });
  syncHeld();
 }
-// msg: mensagem temporária na tela
 function msg(t){$('msg').textContent=t;msgT=2.5}
-// status: texto de conexão no menu
 function status(t){$('status').textContent=t}
-// applyUI: mostra os controles certos para PC ou celular
 function applyUI(){
  const mob=deviceType==='mobile';
  $('pcTutorial').style.display=playing&&!mob?'block':'none';
  $('touchControls').style.display=playing&&mob&&!panelOpen?'block':'none';
  $('creativeVertRow').style.display=mob&&mode==='creative'?'flex':'none';
+ $('tpTouchBtn').style.display=(mob&&room&&isHost)?'inline-flex':'none';
 }
-// chooseDevice: escolhe PC ou celular e vai para o menu
 function chooseDevice(t){deviceType=t;$('deviceGate').style.display='none';$('menu').style.display='flex';$('devBadge').textContent=t==='mobile'?'Modo: Celular (Toque)':'Modo: PC (Mouse e Teclado)'}
-// backToGate: volta para a escolha de dispositivo
 function backToGate(){$('menu').style.display='none';$('deviceGate').style.display='flex'}
 
-// updSky: posiciona sol/lua, cor do céu e luz conforme a hora do ciclo
+// -- iluminação noturna equilibrada + brilho extra quando perto de tochas (ass: gemini)
 function updSky(){
  const t=skyClock%TOT,night=t>=DAY;
  const a=Math.PI*(night?(t-DAY)/NIGHT:t/DAY);
  const ox=P.x+Math.cos(a)*60,oy=P.y+Math.sin(a)*45+4,oz=P.z-30;
  sunSprite.visible=!night;moonSprite.visible=night;
- (night?moonSprite:sunSprite).position.set(ox,oy,oz);
+ const activeSpr=night?moonSprite:sunSprite;
+ activeSpr.position.set(ox,oy,oz);
+ activeSpr.lookAt(P.x,P.y+1.6,P.z);
  sunLight.position.set(ox-P.x,Math.max(10,oy-P.y),oz-P.z);
  const sf=!night&&t/DAY>.85?(t/DAY-.85)/.15:0;
  const col=(night?skyNight:skyDay).clone().lerp(skySunset,sf);
  scene.background.copy(col);scene.fog.color.copy(col);
- ambLight.intensity=night?.45:.85;sunLight.intensity=night?.2:.5;
+ let torchBoost=0;
+ for(const tr of torches.values()){
+  if(Math.hypot(tr.x+.5-P.x,tr.y+.5-(P.y+1.5),tr.z+.5-P.z)<9){torchBoost=.22;break}
+ }
+ ambLight.intensity=night?(.64+torchBoost):.88;
+ sunLight.intensity=night?(.36+torchBoost*.5):.52;
 }
 
-// update: loop de jogo (física, quebra, mundo, mobs, rede, câmera e HUD)
 function update(dt){
  swingT=Math.max(0,swingT-dt);
  if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
@@ -689,7 +772,9 @@ function update(dt){
  P.crouch=mode==='survival'&&!!keys['shift'];
  P.crouchAmt+=((P.crouch?1:0)-P.crouchAmt)*Math.min(1,dt*14);
  const inW=isWater(getB(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z)));
- let sp=mode==='creative'?5.5:P.crouch?2.1:4.3;if(inW)sp*=.55;
+ P.sprint=!P.crouch&&!inW&&(!!keys['control']||!!keys['sprint'])&&!!keys['w'];
+ let sp=mode==='creative'?(P.sprint?9.5:5.5):P.crouch?2.1:(P.sprint?6.8:4.3);
+ if(inW)sp*=.55;
  let ix=(keys['w']?1:0)-(keys['s']?1:0),iz=(keys['d']?1:0)-(keys['a']?1:0);
  if(ix&&iz){ix*=.7071;iz*=.7071}
  const s=Math.sin(P.yaw),c=Math.cos(P.yaw),dirX=-s*ix+c*iz,dirZ=-c*ix-s*iz;
@@ -703,10 +788,10 @@ function update(dt){
  P.z+=mz;if(hit())P.z-=mz;
  const dy=P.vy*dt;P.y+=dy;
  if(hit()){if(dy<0)P.g=true;P.y-=dy;P.vy=0}
- if(P.walk){P.body=lerpA(P.body,Math.atan2(-dirX,-dirZ),Math.min(1,dt*10));P.ph+=dt*(P.crouch?6:9)}
+ if(P.walk){P.body=lerpA(P.body,Math.atan2(-dirX,-dirZ),Math.min(1,dt*10));P.ph+=dt*(P.crouch?6:(P.sprint?12.5:9))}
  else if(Math.abs(norm(P.yaw-P.body))>1)P.body=lerpA(P.body,P.yaw,Math.min(1,dt*6));
  if(mode==='survival'){
-  P.hunger=Math.max(0,P.hunger-dt/40);
+  P.hunger=Math.max(0,P.hunger-dt/(P.sprint?24:40));
   if(P.hunger<=0)P.hp-=dt/4;else if(P.hunger>=18&&P.hp<20)P.hp=Math.min(20,P.hp+dt/4);
   if(P.hp<=0){P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.hp=20;P.hunger=20;msg('Você morreu! Renascendo...')}
  }
@@ -751,11 +836,11 @@ function update(dt){
   if(isHost&&mobT>.2){mobT=0;send({t:'mobs',m:[...mobs.values()].slice(0,120).map(m=>[m.k,+m.x.toFixed(2),+m.z.toFixed(2),+m.r.toFixed(2)])})}
  }
  const ph=isNight()?'Noite':'Dia';
- $('stats').textContent=mode==='survival'?`❤ ${Math.ceil(P.hp)}   🍗 ${Math.ceil(P.hunger)}   ${ph}`:`CRIATIVO · ${ph}`;
+ const spTxt=P.sprint?' · Correndo':'';
+ $('stats').textContent=mode==='survival'?`❤ ${Math.ceil(P.hp)}   🍗 ${Math.ceil(P.hunger)}   ${ph}${spTxt}`:`CRIATIVO · ${ph}${spTxt}`;
  $('info').textContent=`${room?'Sala '+room+' · '+(others.size+1)+' jog.':'Um jogador'} | X ${Math.floor(P.x)} Y ${Math.floor(P.y)} Z ${Math.floor(P.z)} | ${deviceType==='mobile'?'Toque':'F5: câmera'}`;
 }
 let lastT=performance.now();
-// frame: loop principal chamado a cada quadro
 function frame(now){
  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
  if(playing)update(dt);
@@ -764,93 +849,125 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-// multiplayer MQTT
-// send: publica JSON na sala com o id do remetente
+// multiplayer MQTT + teleporte do host
 function send(d){if(client&&client.connected){d.from=MY_ID;client.publish(topic,JSON.stringify(d),{qos:0})}}
-// connectMP: conecta ao broker, entra no tópico da sala e trata reconexão
 function connectMP(code,host){
  room=code;isHost=host;topic='meu_jogo_sala/'+code;
  const clientId=MY_ID+'_'+Date.now().toString(36);
  client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId,clean:true,keepalive:20,reconnectPeriod:1200,connectTimeout:8000});
- client.on('connect',()=>{client.subscribe(topic,{qos:0},()=>send({t:'join'}));status('Sala '+code+' conectada');msg('Sala '+code+(host?' (você é o host)':''))});
+ client.on('connect',()=>{client.subscribe(topic,{qos:0},()=>send({t:'join'}));status('Sala '+code+' conectada');msg('Sala '+code+(host?' (você é o host)':''));applyUI()});
  client.on('reconnect',()=>{client.subscribe(topic,{qos:0},()=>send({t:'join'}));status('Reconectado')});
  client.on('message',(tp,buf)=>{let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(!d||d.from===MY_ID)return;onNet(d)});
  client.on('error',e=>status('Erro: '+e.message));
  client.on('offline',()=>status('Offline, tentando de novo...'));
 }
-// onNet: trata as mensagens recebidas (join, pos, blk, sync, time, sleep, mobs, mkill, leave)
+// -- ações de teleporte: Ir (host vai até o jogador) e Puxar (jogador vem até o host) (ass: gemini)
+function tpGoTo(targetId){
+ const o=others.get(targetId);
+ if(!o)return;
+ P.x=o.tx;P.y=o.ty+1;P.z=o.tz;P.vy=0;
+ updChunks();
+ msg('Teleportado até '+targetId.slice(-4).toUpperCase());
+ closePanel();
+}
+function tpPullPlayer(targetId){
+ if(!isHost)return;
+ send({t:'tp_pull',target:targetId,x:P.x,y:P.y,z:P.z});
+ msg('Puxando jogador '+targetId.slice(-4).toUpperCase()+'...');
+}
+function openTpPanel(){
+ if(!playing||!room||!isHost){msg('Apenas o host em sala multiplayer pode usar o teleporte.');return}
+ if(panelOpen&&panelMode==='tp'){closePanel();return}
+ panelOpen=true;panelMode='tp';pickedSlot=null;$('panel').style.display='flex';applyUI();
+ if(document.pointerLockElement)document.exitPointerLock();
+ buildPanel();
+}
+
 function onNet(d){
  switch(d.t){
   case 'join':
    msg('Um Jogador Entrou!');
    send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0});
    if(isHost)send({t:'sync',mods:[...mods],skyClock});
+   if(panelOpen&&panelMode==='tp')buildPanel();
    break;
-  case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
+  case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}}break}
   case 'blk':setBlk(d.x,d.y,d.z,d.id,false);break;
   case 'sync':applyMods(d.mods);if(typeof d.skyClock==='number')skyClock=d.skyClock;break;
   case 'time':if(!isHost&&typeof d.skyClock==='number')skyClock=d.skyClock;break;
   case 'sleep':if(typeof d.skyClock==='number')skyClock=d.skyClock;sleep(true);break;
+  case 'tp_pull':if(d.target===MY_ID){P.x=d.x;P.y=d.y;P.z=d.z;P.vy=0;updChunks();msg('Você foi puxado pelo host!')}break;
   case 'mobs':if(!isHost)for(const [k,x,z,r] of d.m){const m=mobs.get(k);if(m){m.tx=x;m.tz=z;m.r=r}}break;
   case 'mkill':{const m=mobs.get(d.k);if(m)killMob(m,false);break}
-  case 'leave':{const o=others.get(d.from);if(o){scene.remove(o.rig.g);others.delete(d.from)}msg('Um Jogador Saiu!');break}
+  case 'leave':{const o=others.get(d.from);if(o){scene.remove(o.rig.g);others.delete(d.from)}msg('Um Jogador Saiu!');if(panelOpen&&panelMode==='tp')buildPanel();break}
  }
 }
-// (beforeunload): avisa os outros que você saiu ao fechar a aba
 addEventListener('beforeunload',()=>{if(client&&client.connected)client.publish(topic,JSON.stringify({t:'leave',from:MY_ID}),{qos:0})});
 
 // menu e inventário
-// start: reinicia o mundo, define o modo e entra (sozinho ou em sala)
 function start(m,code,host){
  mode=m;
  if(client){client.end(true);client=null}
  for(const c of [...chunks.values()])unloadChunk(c);
- for(const t of torches.values())scene.remove(t);torches.clear();
+ for(const tObj of torches.values())scene.remove(tObj.grp,tObj.light);torches.clear();
  mods.clear();waterSet.clear();
  for(const o of others.values())scene.remove(o.rig.g);others.clear();
- P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.crouch=false;P.crouchAmt=0;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;
+ P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.crouch=false;P.crouchAmt=0;P.sprint=false;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;
  P.hot=m==='creative'?[1,2,3,4,9,10,11,14,15].map(id=>({id,n:Infinity})):Array(9).fill(null);
  skyClock=0;
- room='';if(code)connectMP(code,host);
+ room='';isHost=false;if(code)connectMP(code,host);
  $('menu').style.display='none';$('hud').style.display='block';playing=true;renderHot();applyUI();
  if(deviceType==='pc')cv.requestPointerLock();
 }
-// joinRoom: valida o código e entra numa sala existente
 function joinRoom(){const c=$('code').value.toUpperCase().trim();if(!/^[A-Z0-9]{6}$/.test(c)){status('O código precisa ter 6 letras/números');return}start($('mpMode').value,c,false)}
-// newRoom: cria sala com código aleatório de 6 caracteres
 function newRoom(){const c=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');start($('mpMode').value,c,true)}
-// togglePanel: abre inventário (table=false) ou bancada (table=true); E fecha
 function togglePanel(table=false){
  if(!playing)return;
- if(panelOpen&&!table){closePanel();return}
- panelOpen=true;panelTable=table;pickedSlot=null;$('panel').style.display='flex';applyUI();
+ if(panelOpen&&panelMode===(table?'table':'inv')){closePanel();return}
+ panelOpen=true;panelMode=table?'table':'inv';pickedSlot=null;$('panel').style.display='flex';applyUI();
  if(document.pointerLockElement)document.exitPointerLock();
  buildPanel();
 }
-// closePanel: fecha o painel e recaptura o mouse no PC
 function closePanel(){panelOpen=false;pickedSlot=null;$('panel').style.display='none';applyUI();if(deviceType==='pc')cv.requestPointerLock()}
-// handleInvSlot: move ou troca itens entre slots com dois toques
 function handleInvSlot(i){
  if(pickedSlot===null){if(!P.hot[i])return;pickedSlot=i}
  else{if(pickedSlot!==i){const tmp=P.hot[pickedSlot];P.hot[pickedSlot]=P.hot[i];P.hot[i]=tmp;P.sel=i}pickedSlot=null}
  renderHot();buildPanel();
 }
-// buildPanel: conteúdo do painel (paleta no criativo; receitas e slots na sobrevivência)
 function buildPanel(){
  const body=$('pbody');body.innerHTML='';
+ if(panelMode==='tp'){
+  body.innerHTML='<b>Teleporte do Host · Jogadores Online</b>';
+  if(!others.size){
+   const empty=document.createElement('p');empty.style.fontSize='12px';empty.textContent='Nenhum outro jogador conectado na sala.';body.appendChild(empty);
+  }else{
+   for(const [id] of others){
+    const row=document.createElement('div');row.className='tpRow';
+    const lbl=document.createElement('span');lbl.textContent='Jogador '+id.slice(-4).toUpperCase();
+    const btns=document.createElement('div');btns.className='tpBtns';
+    const goBtn=document.createElement('button');goBtn.textContent='Ir';goBtn.onclick=()=>tpGoTo(id);
+    const pullBtn=document.createElement('button');pullBtn.textContent='Puxar';pullBtn.onclick=()=>tpPullPlayer(id);
+    btns.append(goBtn,pullBtn);row.append(lbl,btns);body.appendChild(row);
+   }
+  }
+  const cb=document.createElement('button');cb.textContent='Fechar (T / Esc)';cb.onclick=()=>closePanel();body.appendChild(cb);
+  $('panel').style.display='flex';
+  return;
+ }
  if(mode==='creative'){
   body.innerHTML='<b>Criativo: clique num bloco para colocar no slot selecionado</b>';
   const grid=document.createElement('div');grid.className='grid';grid.style.marginTop='8px';
   [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,38].forEach(id=>{
    const cell=document.createElement('div');cell.className='cell';cell.title=nameOf(id);
-   cell.appendChild(iconNode(id));cell.onclick=()=>{P.hot[P.sel]={id,n:Infinity};renderHot();};
+   cell.appendChild(iconNode(id));cell.onclick=()=>{P.hot[P.sel]={id,n:Infinity};renderHot()};
    grid.appendChild(cell);
   });
   body.appendChild(grid);
  }else{
-  const h=document.createElement('div');h.innerHTML=panelTable?'<b>Bancada de Trabalho</b>':'<b>Inventário · Crafting</b>';body.appendChild(h);
+  const isTbl=panelMode==='table';
+  const h=document.createElement('div');h.innerHTML=isTbl?'<b>Bancada de Trabalho</b>':'<b>Inventário · Crafting</b>';body.appendChild(h);
   RECIPES.forEach((r,i)=>{
-   if(!panelTable&&r.table)return;
+   if(!isTbl&&r.table)return;
    const ok=Object.keys(r.need).every(k=>count(+k)>=r.need[k]);
    const btn=document.createElement('button');btn.disabled=!ok;btn.textContent=r.n;
    btn.onclick=()=>craft(i);body.appendChild(btn);
@@ -867,7 +984,6 @@ function buildPanel(){
  const cb=document.createElement('button');cb.textContent='Fechar (E)';cb.onclick=()=>closePanel();body.appendChild(cb);
  $('panel').style.display='flex';
 }
-// craft: executa uma receita se houver ingredientes e entrega o resultado
 function craft(i){
  const r=RECIPES[i];if(!Object.keys(r.need).every(k=>count(+k)>=r.need[k]))return;
  for(const k in r.need)consume(+k,r.need[k]);
@@ -875,7 +991,6 @@ function craft(i){
 }
 
 // controles PC
-const cv_=cv;
 const pauseEl=$('pause');
 cv.addEventListener('click',()=>{if(playing&&!panelOpen&&deviceType==='pc')cv.requestPointerLock()});
 pauseEl.onclick=()=>{if(deviceType==='pc')cv.requestPointerLock()};
@@ -891,13 +1006,18 @@ addEventListener('wheel',e=>{if(!playing)return;P.sel=(P.sel+(e.deltaY>0?1:8))%9
 addEventListener('keydown',e=>{
  if(!playing)return;
  const k=e.key.toLowerCase();keys[k]=true;
- if(k===' ')e.preventDefault();
+ if(k==='w'){const now=performance.now();if(now-lastWTap<260)keys['control']=true;lastWTap=now}
+ if(k===' '||k==='control')e.preventDefault();
  if(k==='e')togglePanel(false);
+ if(k==='t'&&room&&isHost){e.preventDefault();openTpPanel()}
  if(k==='escape'&&panelOpen)closePanel();
  if(/^[1-9]$/.test(k)){P.sel=+k-1;renderHot()}
  if(k==='f5'){e.preventDefault();view3=!view3}
 });
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+addEventListener('keyup',e=>{
+ const k=e.key.toLowerCase();keys[k]=false;
+ if(k==='w')keys['control']=false;
+});
 
 // controles de celular
 document.querySelectorAll('#touchControls .tbtn[data-key]').forEach(btn=>{
@@ -910,9 +1030,15 @@ document.querySelectorAll('#touchControls .tbtn[data-key]').forEach(btn=>{
 });
 const crouchPadBtn=$('crouchPadBtn');
 crouchPadBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();keys['shift']=!keys['shift'];crouchPadBtn.classList.toggle('active',!!keys['shift'])},{passive:false});
+const sprintBtn=$('sprintBtn');
+const spDown=e=>{e.preventDefault();e.stopPropagation();keys['sprint']=true;sprintBtn.classList.add('active')};
+const spUp=e=>{e.preventDefault();e.stopPropagation();keys['sprint']=false;sprintBtn.classList.remove('active')};
+sprintBtn.addEventListener('touchstart',spDown,{passive:false});
+sprintBtn.addEventListener('touchend',spUp,{passive:false});
+sprintBtn.addEventListener('touchcancel',spUp,{passive:false});
 const jumpBtn=$('jumpBtn');
 jumpBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();keys[' ']=true;jumpBtn.classList.add('active');setTimeout(()=>{keys[' ']=false;jumpBtn.classList.remove('active')},120)},{passive:false});
-// toque na tela: arrastar gira a câmera; toque curto usa/coloca/ataca; segurar quebra
+
 let camId=null,lastTX=0,lastTY=0,sTX=0,sTY=0,sTime=0,holdT=null,didHold=false;
 cv.addEventListener('touchstart',e=>{
  if(!playing||panelOpen||deviceType!=='mobile'||camId!==null)return;
