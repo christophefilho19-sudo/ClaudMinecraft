@@ -32,7 +32,7 @@
     }
     .gate.death { background: rgba(90, 8, 8, 0.62); backdrop-filter: blur(2px); }
     .gateBox {
-      width: min(430px, 92vw); padding: 26px 22px;
+      width: min(440px, 92vw); padding: 26px 22px;
       background: rgba(8, 12, 18, 0.88);
       border: 2px solid #3b4a5e;
       box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.45), 0 30px 70px rgba(0, 0, 0, 0.65);
@@ -68,6 +68,10 @@
     #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #fff; box-shadow: 0 0 0 1px #000; }
     #msg { position: absolute; top: 36%; width: 100%; text-align: center; text-shadow: 1px 1px #000; font-size: 14px; }
     #info { position: absolute; top: 8px; left: 8px; font-size: 11px; text-shadow: 1px 1px #000; color: #e2e8f0; }
+    #mpStatus {
+      position: absolute; top: 24px; left: 8px; font-size: 10px; text-shadow: 1px 1px #000;
+      color: #86efac; display: none;
+    }
     #stats { position: absolute; bottom: 66px; left: 50%; transform: translateX(-50%); font-size: 13px; text-shadow: 1px 1px #000; white-space: nowrap; }
     #hot { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; pointer-events: auto; }
     .slot {
@@ -99,7 +103,12 @@
 
     /* ---------- painéis ---------- */
     #panel { position: fixed; inset: 0; display: none; background: rgba(0, 0, 0, 0.58); z-index: 40; align-items: center; justify-content: center; }
-    #pbody { max-height: 86vh; overflow: auto; min-width: 300px; background: #c6c6c6; color: #222; border: 3px solid #1b1b1b; padding: 12px; text-align: left; }
+    #pbody { max-height: 86vh; overflow: auto; min-width: 310px; max-width: 92vw; background: #c6c6c6; color: #222; border: 3px solid #1b1b1b; padding: 12px; text-align: left; }
+    #pbody input {
+      display: block; width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 7px 8px;
+      font: inherit; font-size: 12px; color: #111; background: #fff; border: 2px solid #373737;
+      user-select: text; -webkit-user-select: text;
+    }
     .grid { display: grid; grid-template-columns: repeat(5, 48px); gap: 6px; justify-content: center; }
     .cell, .invSlot {
       width: 44px; height: 44px; background: #8b8b8b; border: 2px solid #373737;
@@ -165,6 +174,7 @@
         <p id="devBadge" class="gateSub"></p>
         <button id="btnSurvival" class="mbtn">Sobrevivência</button>
         <button id="btnCreative" class="mbtn">Criativo</button>
+        <button id="btnMultiplayer" class="mbtn">Multiplayer (WebSocket)</button>
         <div class="dimsRow">
           <span class="dimChip">🌍 Mundo</span>
           <span class="dimChip">🔥 Nether</span>
@@ -188,6 +198,7 @@
       <div id="cross"></div>
       <div id="msg"></div>
       <div id="info"></div>
+      <div id="mpStatus"></div>
       <div id="stats"></div>
       <div id="portalBar"><div id="portalFill"></div></div>
       <div id="bossBar">
@@ -414,37 +425,37 @@
       T(19, (x, y) => (y >= 12 ? col([138, 90, 43], rnd(12)) : col([196, 46, 46], rnd(14))));
 
       // ---------- novas texturas (dimensões) ----------
-      T(20, (x, y) => { // obsidiana
+      T(20, (x, y) => {
         const s = (x * 7 + y * 13) % 5 === 0 ? 12 : 0;
         return col([30, 22, 40], rnd(9) + s);
       });
-      T(21, () => { // netherrack
+      T(21, () => {
         const n = Math.random();
         return n < .18 ? col([112, 44, 40], rnd(12)) : n < .32 ? col([86, 34, 32], rnd(12)) : col([124, 52, 46], rnd(16));
       });
-      T(22, (x, y) => { // areia das almas
+      T(22, (x, y) => {
         const v = Math.sin(x * .9) * 3 + Math.cos(y * 1.3) * 3;
         return ((x + y * 2) % 7 === 0) ? col([74, 62, 52], rnd(8)) : col([92, 76, 62], v + rnd(8));
       });
-      T(23, () => { // pedra luminosa
+      T(23, () => {
         const n = Math.random();
         return n < .34 ? "#fff0b8" : n < .62 ? "#f2c44e" : "#c98f2a";
       });
-      T(24, (x, y) => { // magma
+      T(24, (x, y) => {
         const n = ((x * 7 + y * 11) % 17) / 17;
         return n > .58 ? col([236, 122, 42], rnd(18)) : col([64, 42, 38], rnd(12));
       });
-      T(25, () => (Math.random() < .13 ? col([238, 234, 222], rnd(10)) : col([124, 52, 46], rnd(16)))); // quartzo
-      T(26, () => (Math.random() < .10 ? col([214, 212, 168], rnd(8)) : col([228, 226, 178], rnd(14)))); // pedra do fim
-      T(27, (x, y) => { // portal do nether
+      T(25, () => (Math.random() < .13 ? col([238, 234, 222], rnd(10)) : col([124, 52, 46], rnd(16))));
+      T(26, () => (Math.random() < .10 ? col([214, 212, 168], rnd(8)) : col([228, 226, 178], rnd(14))));
+      T(27, (x, y) => {
         const n = ((x * 3 + y * 5) % 11) / 11;
         return n < .32 ? "#c084fc" : n < .64 ? "#7c3aed" : "#a855f7";
       });
-      T(28, (x, y) => { // portal do fim
+      T(28, (x, y) => {
         const n = ((x * 5 + y * 3) % 13) / 13;
         return n < .32 ? "#67e8f9" : n < .64 ? "#0e7490" : "#22d3ee";
       });
-      T(29, (x, y) => { // lava
+      T(29, (x, y) => {
         const n = ((x * 7 + y * 11) % 17) / 17;
         return n < .3 ? "#ffb020" : n < .66 ? "#f97316" : "#c2410c";
       });
@@ -551,7 +562,7 @@
       const r = Math.hypot(x, z);
       if (r < 24) return Math.floor(13 + (1 - r / 24) * 3 + vn(x / 9, z / 9) * 3);
       if (vn(x / 22, z / 22) > .66) return Math.floor(11 + vn(x / 7, z / 7) * 4);
-      return -1; // vazio
+      return -1;
     }
 
     function surface(dim, x, z) {
@@ -572,17 +583,15 @@
             const nearCave = isCave(gx + 1, y, gz, h) || isCave(gx - 1, y, gz, h) || isCave(gx, y + 1, gz, h) || isCave(gx, y - 1, gz, h) || isCave(gx, y, gz + 1, h) || isCave(gx, y, gz - 1, h);
             if (r < (nearCave ? .075 : .025)) t = 7;
             else if (r < (nearCave ? .125 : .042)) t = 8;
-            else if (y <= 6 && r > .985) t = 16; // obsidiana profunda
+            else if (y <= 6 && r > .985) t = 16;
           }
           d[ix(lx, y, lz)] = t;
         }
       }
-      // oceanos
       if (hsh(cx, cz, 90) < .35) for (let lx = 0; lx < CS; lx++) for (let lz = 0; lz < CS; lz++) {
         const h = owH(cx * CS + lx, cz * CS + lz);
         for (let y = h + 1; y <= 11; y++) d[ix(lx, y, lz)] = 27;
       }
-      // árvores
       for (let lx = 2; lx < CS - 2; lx++) for (let lz = 2; lz < CS - 2; lz++) {
         const gx = cx * CS + lx, gz = cz * CS + lz, h = owH(gx, gz);
         if (h <= 11 || h + 6 >= CH || hsh(gx, gz, 7) > .02) continue;
@@ -601,25 +610,23 @@
         const gx = cx * CS + lx, gz = cz * CS + lz, h = netherH(gx, gz);
         for (let y = 0; y < CH; y++) {
           let t = 0;
-          if (y <= 9) t = 68; // mar de lava
-          else if (y <= h) t = 50; // netherrack
-          else if (y >= CH - 3) t = 50; // teto
+          if (y <= 9) t = 68;
+          else if (y <= h) t = 50;
+          else if (y >= CH - 3) t = 50;
           if (t === 50 && y > 10 && y < h - 1) {
             const r = hsh(gx * 7 + y, gz * 13, 5);
             if (r < .03) t = 54;
             else if (r < .05) t = 53;
-            else if (y <= 11 && r > .97) t = 16; // obsidiana perto da lava
+            else if (y <= 11 && r > .97) t = 16;
           }
           d[ix(lx, y, lz)] = t;
         }
-        // cavernas
         for (let y = 11; y < h; y++) if (vn3(gx / 9, y / 6, gz / 9, 31) > .64) d[ix(lx, y, lz)] = 0;
         if (h > 9) {
           const s = hsh(gx, gz, 44);
           if (s < .10) d[ix(lx, h, lz)] = 51;
           else if (s < .13) d[ix(lx, h, lz)] = 53;
         }
-        // cachos de pedra luminosa no teto
         if (hsh(gx, gz, 77) < .05) {
           d[ix(lx, CH - 4, lz)] = 52;
           if (hsh(gx, gz, 78) < .55 && lx > 0 && lz > 0 && lx < CS - 1 && lz < CS - 1) {
@@ -772,13 +779,6 @@
       const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 240);
       camera.rotation.order = "YXZ";
       scene.add(camera);
-
-      const lockPointer = () => {
-        try {
-          const p = cv.requestPointerLock();
-          if (p && typeof p.catch === "function") p.catch(() => {});
-        } catch (e) { /* ignora */ }
-      };
 
       const onResize = () => {
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -964,6 +964,296 @@
       let disposed = false;
       const keys = {};
 
+      /* ============================ multiplayer webSocket avançado ============================ */
+      const MP = {
+        enabled: false,
+        room: "sala-1",
+        nick: "Jogador",
+        wsUrl: "",
+        status: "offline", // offline | connecting | connected | reconnecting | local
+        bc: null,
+        ws: null,
+        queue: [],
+        peers: new Map(),
+        syncT: 0,
+        pingT: 0,
+        reconnectT: 0,
+        reconnectAttempts: 0,
+        manualClose: false,
+      };
+
+      function updateMpBadge() {
+        const el = $("mpStatus");
+        if (!el) return;
+        if (!MP.enabled) { el.style.display = "none"; return; }
+        el.style.display = "block";
+        const countPeers = MP.peers.size + 1;
+        const label = {
+          connected: `WS Conectado · Sala "${MP.room}" · ${countPeers} jogador(es)`,
+          connecting: `WS Conectando · Sala "${MP.room}"...`,
+          reconnecting: `WS Reconectando (#${MP.reconnectAttempts}) · Sala "${MP.room}"`,
+          local: `Sala Local (Aba/Navegador) "${MP.room}" · ${countPeers} jogador(es)`,
+          offline: "Offline",
+        }[MP.status] || MP.status;
+        el.textContent = label;
+        el.style.color = MP.status === "connected" || MP.status === "local" ? "#86efac" : "#fde047";
+      }
+
+      function makePeerRig(id, nick, peerDim) {
+        const rig = makeRig();
+        rig.g.visible = peerDim === dim;
+        scene.add(rig.g);
+        const peer = {
+          id,
+          nick: nick || id,
+          rig,
+          dim: peerDim || "overworld",
+          x: P.x, y: P.y, z: P.z,
+          body: 0, yaw: 0, pitch: 0, walk: false, ph: 0, crouch: false,
+          tx: P.x, ty: P.y, tz: P.z,
+          tBody: 0, tYaw: 0, tPitch: 0, tWalk: false, tCrouch: false,
+          lastSeen: performance.now(),
+        };
+        MP.peers.set(id, peer);
+        updateMpBadge();
+        return peer;
+      }
+
+      function removePeer(id) {
+        const peer = MP.peers.get(id);
+        if (!peer) return;
+        scene.remove(peer.rig.g);
+        MP.peers.delete(id);
+        updateMpBadge();
+      }
+
+      function clearPeers() {
+        for (const id of [...MP.peers.keys()]) removePeer(id);
+        updateMpBadge();
+      }
+
+      function flushMpQueue() {
+        if (!MP.ws || MP.ws.readyState !== WebSocket.OPEN || !MP.queue.length) return;
+        while (MP.queue.length) {
+          const item = MP.queue.shift();
+          MP.ws.send(item);
+        }
+      }
+
+      function sendMp(pkt) {
+        if (!MP.enabled) return;
+        const raw = JSON.stringify({ ...pkt, from: MP.netId, room: MP.room, ts: Date.now() });
+        if (MP.bc) {
+          try { MP.bc.postMessage(raw); } catch (e) { /* ignora */ }
+        }
+        if (MP.ws && MP.ws.readyState === WebSocket.OPEN) {
+          try { MP.ws.send(raw); } catch (e) { MP.queue.push(raw); }
+        } else if (MP.wsUrl) {
+          if (MP.queue.length > 120) MP.queue.shift();
+          MP.queue.push(raw);
+        }
+      }
+
+      function handleMpPacket(raw) {
+        if (!MP.enabled) return;
+        let pkt = null;
+        try { pkt = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { return; }
+        if (!pkt || pkt.from === MP.netId) return;
+        if (pkt.room && pkt.room !== MP.room) return;
+
+        if (pkt.type === "ping") {
+          sendMp({ type: "pong", nick: MP.nick, dim, x: P.x, y: P.y, z: P.z, body: P.body, yaw: P.yaw, pitch: P.pitch, walk: P.walk, crouch: P.crouch });
+          return;
+        }
+
+        let peer = MP.peers.get(pkt.from);
+        if (!peer && pkt.type !== "bye") {
+          peer = makePeerRig(pkt.from, pkt.nick, pkt.dim);
+          if (playing) msg(`${peer.nick} entrou na sala`);
+        }
+        if (!peer) return;
+        peer.lastSeen = performance.now();
+
+        if (pkt.type === "bye") {
+          if (playing) msg(`${peer.nick} saiu da sala`);
+          removePeer(pkt.from);
+          return;
+        }
+
+        if (pkt.type === "state" || pkt.type === "pong") {
+          peer.nick = pkt.nick || peer.nick;
+          peer.dim = pkt.dim || "overworld";
+          peer.tx = typeof pkt.x === "number" ? pkt.x : peer.tx;
+          peer.ty = typeof pkt.y === "number" ? pkt.y : peer.ty;
+          peer.tz = typeof pkt.z === "number" ? pkt.z : peer.tz;
+          peer.tBody = typeof pkt.body === "number" ? pkt.body : peer.tBody;
+          peer.tYaw = typeof pkt.yaw === "number" ? pkt.yaw : peer.tYaw;
+          peer.tPitch = typeof pkt.pitch === "number" ? pkt.pitch : peer.tPitch;
+          peer.tWalk = !!pkt.walk;
+          peer.tCrouch = !!pkt.crouch;
+        } else if (pkt.type === "blk" && pkt.dim === dim) {
+          const prev = MP.enabled;
+          MP.enabled = false;
+          setBlk(pkt.x, pkt.y, pkt.z, pkt.id);
+          MP.enabled = prev;
+        } else if (pkt.type === "chat" && pkt.text && playing) {
+          msg(`[${peer.nick}]: ${String(pkt.text).slice(0, 90)}`);
+        }
+      }
+
+      function openWsSocket() {
+        if (!MP.wsUrl || MP.manualClose) return;
+        try {
+          if (MP.ws) {
+            MP.ws.onopen = null;
+            MP.ws.onmessage = null;
+            MP.ws.onclose = null;
+            MP.ws.onerror = null;
+            try { MP.ws.close(); } catch (e) {}
+          }
+          MP.status = MP.reconnectAttempts > 0 ? "reconnecting" : "connecting";
+          updateMpBadge();
+          const socket = new WebSocket(MP.wsUrl);
+          MP.ws = socket;
+
+          socket.onopen = () => {
+            if (MP.ws !== socket) return;
+            MP.status = "connected";
+            MP.reconnectAttempts = 0;
+            MP.reconnectT = 0;
+            updateMpBadge();
+            flushMpQueue();
+            sendMp({ type: "hello", nick: MP.nick });
+            sendMp({ type: "state", nick: MP.nick, dim, x: P.x, y: P.y, z: P.z, body: P.body, yaw: P.yaw, pitch: P.pitch, walk: P.walk, crouch: P.crouch });
+          };
+
+          socket.onmessage = (ev) => {
+            if (MP.ws !== socket) return;
+            handleMpPacket(ev.data);
+          };
+
+          socket.onerror = () => {
+            // onclose cuidará da reconexão
+          };
+
+          socket.onclose = () => {
+            if (MP.ws !== socket) return;
+            MP.ws = null;
+            if (!MP.enabled || MP.manualClose) return;
+            MP.reconnectAttempts += 1;
+            MP.reconnectT = Math.min(8, 1.2 * Math.pow(1.45, MP.reconnectAttempts - 1));
+            MP.status = "reconnecting";
+            updateMpBadge();
+          };
+        } catch (e) {
+          MP.reconnectAttempts += 1;
+          MP.reconnectT = Math.min(8, 1.5 * MP.reconnectAttempts);
+          MP.status = "reconnecting";
+          updateMpBadge();
+        }
+      }
+
+      function connectMultiplayer(room, nick, wsUrl) {
+        disconnectMultiplayer();
+        MP.enabled = true;
+        MP.manualClose = false;
+        MP.room = (room || "sala-1").trim() || "sala-1";
+        MP.nick = (nick || ("Jogador_" + MP.netId.slice(-4))).trim() || "Jogador";
+        MP.wsUrl = (wsUrl || "").trim();
+        MP.queue = [];
+        MP.reconnectAttempts = 0;
+        MP.reconnectT = 0;
+        MP.syncT = 0;
+        MP.pingT = 0;
+
+        if ("BroadcastChannel" in window) {
+          MP.bc = new BroadcastChannel("mc3d_ws_room_" + MP.room);
+          MP.bc.onmessage = (ev) => handleMpPacket(ev.data);
+        }
+
+        if (MP.wsUrl) {
+          openWsSocket();
+        } else {
+          MP.status = "local";
+          updateMpBadge();
+        }
+
+        sendMp({ type: "ping", nick: MP.nick });
+        sendMp({ type: "state", nick: MP.nick, dim, x: P.x, y: P.y, z: P.z, body: P.body, yaw: P.yaw, pitch: P.pitch, walk: false, crouch: false });
+      }
+
+      function disconnectMultiplayer() {
+        MP.manualClose = true;
+        if (MP.enabled) sendMp({ type: "bye", nick: MP.nick });
+        MP.enabled = false;
+        MP.status = "offline";
+        MP.queue = [];
+        if (MP.bc) {
+          try { MP.bc.close(); } catch (e) {}
+          MP.bc = null;
+        }
+        if (MP.ws) {
+          MP.ws.onopen = null;
+          MP.ws.onmessage = null;
+          MP.ws.onclose = null;
+          MP.ws.onerror = null;
+          try { MP.ws.close(); } catch (e) {}
+          MP.ws = null;
+        }
+        clearPeers();
+        updateMpBadge();
+      }
+
+      function updMultiplayer(dt) {
+        if (!MP.enabled) return;
+
+        if (MP.wsUrl && !MP.ws && !MP.manualClose) {
+          MP.reconnectT -= dt;
+          if (MP.reconnectT <= 0) openWsSocket();
+        }
+
+        MP.syncT += dt;
+        if (MP.syncT >= 0.05) {
+          MP.syncT = 0;
+          sendMp({
+            type: "state",
+            nick: MP.nick,
+            dim,
+            x: P.x, y: P.y, z: P.z,
+            body: P.body, yaw: P.yaw, pitch: P.pitch,
+            walk: P.walk, crouch: P.crouch,
+          });
+        }
+
+        MP.pingT += dt;
+        if (MP.pingT >= 4) {
+          MP.pingT = 0;
+          sendMp({ type: "ping", nick: MP.nick });
+        }
+
+        const now = performance.now();
+        for (const [id, peer] of MP.peers.entries()) {
+          if (now - peer.lastSeen > 12000) {
+            removePeer(id);
+            continue;
+          }
+          const sameDim = peer.dim === dim;
+          peer.rig.g.visible = sameDim;
+          if (!sameDim) continue;
+          const t = Math.min(1, dt * 15);
+          peer.x += (peer.tx - peer.x) * t;
+          peer.y += (peer.ty - peer.y) * t;
+          peer.z += (peer.tz - peer.z) * t;
+          peer.body = lerpA(peer.body, peer.tBody, t);
+          peer.yaw = lerpA(peer.yaw, peer.tYaw, t);
+          peer.pitch += (peer.tPitch - peer.pitch) * t;
+          peer.walk = peer.tWalk;
+          peer.crouch = peer.tCrouch;
+          if (peer.walk) peer.ph += dt * 9;
+          poseRig(peer.rig, peer.x, peer.y, peer.z, peer.body, norm(peer.yaw - peer.body), peer.pitch, peer.walk, peer.ph, peer.crouch);
+        }
+      }
+
       const ck = (cx, cz) => cx + "," + cz;
       const count = (id) => P.hot.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);
       const tierOK = (req) => !req || (req === "wood" ? count(31) + count(32) > 0 : count(32) > 0);
@@ -1132,6 +1422,7 @@
         if (lz === CS - 1) rb(cx, cz + 1);
         syncLight(x, y, z, old, id);
         for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) markWater(x + dx, y + dy, z + dz);
+        if (MP.enabled) sendMp({ type: "blk", dim, x, y, z, id });
       }
 
       function loadChunk(cx, cz) {
@@ -2000,6 +2291,7 @@
         dyingMobs.length = 0;
         for (const dp of dustParts) scene.remove(dp.mesh);
         dustParts.length = 0;
+        clearPeers();
         dim = "overworld";
         W = worlds.overworld;
         chunks = W.chunks;
@@ -2060,6 +2352,7 @@
           camera.position.set(P.x + P.deathAmt * .9, P.y + 1.6 - P.deathAmt * 1.25, P.z);
           camera.rotation.set(P.pitch, P.yaw, P.deathAmt * 1.25);
           updMobs(dt);
+          updMultiplayer(dt);
           updBossBar();
           return;
         }
@@ -2128,7 +2421,6 @@
           if (P.hp <= 0 && !P.dead) { P.dead = true; hold = false; brk.p = 0; if (document.pointerLockElement) document.exitPointerLock(); }
         }
 
-        // lava / vazio
         const fx = Math.floor(P.x), fz = Math.floor(P.z);
         if (isLava(getB(fx, Math.floor(P.y + .3), fz))) {
           lavaT += dt;
@@ -2136,7 +2428,6 @@
         } else lavaT = 0;
         if (P.y < -8) { msg("Você caiu no vazio!"); goTo("overworld", 0, 0, false); }
 
-        // seleção / quebra
         const t = ray();
         selBox.visible = !!t && !view3;
         if (t) selBox.position.set(t.x + .5, t.y + .5, t.z + .5);
@@ -2160,7 +2451,6 @@
           }
         } else brk.p = 0;
 
-        // portais
         portalCd = Math.max(0, portalCd - dt);
         const pid = [getB(fx, Math.floor(P.y + .2), fz), getB(fx, Math.floor(P.y + 1.1), fz)].find(isPortal) || 0;
         if (pid && portalCd <= 0) {
@@ -2175,6 +2465,7 @@
 
         updChunks();
         updMobs(dt);
+        updMultiplayer(dt);
         flowWater();
 
         poseRig(localRig, P.x, P.y, P.z, P.body, norm(P.yaw - P.body), P.pitch, P.walk, P.ph, P.crouch);
@@ -2217,6 +2508,83 @@
       raf = requestAnimationFrame(frame);
 
       /* ============================ painéis ============================ */
+      function openMpPanel() {
+        panelOpen = true;
+        panelMode = "mp";
+        pickedSlot = null;
+        if (document.pointerLockElement) document.exitPointerLock();
+        applyUI();
+        const body = $("pbody");
+        body.innerHTML = "";
+
+        const title = document.createElement("div");
+        title.innerHTML = "<b>Multiplayer · WebSocket</b>";
+        body.appendChild(title);
+
+        const lNick = document.createElement("div");
+        lNick.style.cssText = "font-size:11px;margin-top:8px";
+        lNick.textContent = "Seu nome:";
+        const inNick = document.createElement("input");
+        inNick.value = MP.nick;
+
+        const lRoom = document.createElement("div");
+        lRoom.style.cssText = "font-size:11px";
+        lRoom.textContent = "Sala:";
+        const inRoom = document.createElement("input");
+        inRoom.value = MP.room;
+
+        const lWs = document.createElement("div");
+        lWs.style.cssText = "font-size:11px";
+        lWs.textContent = "URL WebSocket (opcional, ex.: ws://localhost:8080):";
+        const inWs = document.createElement("input");
+        inWs.placeholder = "Vazio = mesma aba/navegador";
+        inWs.value = MP.wsUrl;
+
+        body.append(lNick, inNick, lRoom, inRoom, lWs, inWs);
+
+        const btnConn = document.createElement("button");
+        btnConn.textContent = "Entrar na sala";
+        btnConn.onclick = () => {
+          const wasPlaying = playing;
+          if (!wasPlaying) start("survival");
+          connectMultiplayer(inRoom.value, inNick.value, inWs.value);
+          closePanel();
+          msg(`Sala "${MP.room}" conectada (${MP.status})`);
+        };
+        body.appendChild(btnConn);
+
+        if (MP.enabled) {
+          const lChat = document.createElement("div");
+          lChat.style.cssText = "font-size:11px;margin-top:6px";
+          lChat.textContent = "Enviar mensagem rápida na sala:";
+          const inChat = document.createElement("input");
+          inChat.placeholder = "Digite e clique em Enviar...";
+          const btnChat = document.createElement("button");
+          btnChat.textContent = "Enviar mensagem";
+          btnChat.onclick = () => {
+            const txt = inChat.value.trim();
+            if (!txt) return;
+            sendMp({ type: "chat", nick: MP.nick, text: txt });
+            msg(`[${MP.nick}]: ${txt}`);
+            inChat.value = "";
+          };
+
+          const btnDisc = document.createElement("button");
+          btnDisc.textContent = "Desconectar multiplayer";
+          btnDisc.onclick = () => {
+            disconnectMultiplayer();
+            openMpPanel();
+          };
+          body.append(lChat, inChat, btnChat, btnDisc);
+        }
+
+        const cb = document.createElement("button");
+        cb.textContent = "Fechar (Esc)";
+        cb.onclick = () => closePanel();
+        body.appendChild(cb);
+        $("panel").style.display = "flex";
+      }
+
       function togglePanel(table = false) {
         if (!playing || P.dead) return;
         const target = table ? "table" : "inv";
@@ -2353,6 +2721,7 @@
         playing = true;
         renderHot();
         applyUI();
+        updateMpBadge();
         loadAround(1);
         updChunks();
         if (deviceType === "pc") cv.requestPointerLock();
@@ -2376,6 +2745,7 @@
       onClick("btnMobile", () => chooseDevice("mobile"));
       onClick("btnSurvival", () => start("survival"));
       onClick("btnCreative", () => start("creative"));
+      onClick("btnMultiplayer", () => openMpPanel());
       onClick("btnBackGate", () => backToGate());
       onClick("btnRespawn", () => respawnPlayer());
       onClick("btnInv", () => togglePanel(false));
@@ -2429,7 +2799,7 @@
         keys[k] = true;
         if (k === " " || k === "control") e.preventDefault();
         if (panelOpen) {
-          const closes = k === "escape" || (k === "e" && panelMode !== "table") || (k === "t" && panelMode === "table");
+          const closes = k === "escape" || (k === "e" && panelMode === "inv") || (k === "t" && panelMode === "table");
           if (closes) closePanel();
           return;
         }
@@ -2538,6 +2908,9 @@
       cv.addEventListener("touchend", endTouch, { passive: true });
       cv.addEventListener("touchcancel", endTouch, { passive: true });
 
+      const onBeforeUnload = () => disconnectMultiplayer();
+      window.addEventListener("beforeunload", onBeforeUnload);
+
       // API de depuração (usada para testes automatizados)
       window.__mc = {
         travel: (d) => goTo(d, Math.floor(P.x), Math.floor(P.z), true),
@@ -2547,6 +2920,7 @@
           return d ? { hp: d.hp, x: d.x, y: d.y, z: d.z, diving: d.diving } : null;
         },
         hitBoss: (n = 1) => { for (let i = 0; i < n; i++) { const d = mobs.get("dragon"); if (d) hitMob(d); } },
+        mp: () => ({ enabled: MP.enabled, room: MP.room, nick: MP.nick, status: MP.status, peers: MP.peers.size }),
         start,
       };
 
@@ -2554,6 +2928,7 @@
         destroy() {
           disposed = true;
           cancelAnimationFrame(raf);
+          disconnectMultiplayer();
           window.removeEventListener("resize", onResize);
           window.removeEventListener("mousemove", onMouseMove);
           window.removeEventListener("mousedown", onMouseDown);
@@ -2562,6 +2937,7 @@
           window.removeEventListener("wheel", onWheel);
           window.removeEventListener("keydown", onKeyDown);
           window.removeEventListener("keyup", onKeyUp);
+          window.removeEventListener("beforeunload", onBeforeUnload);
           document.removeEventListener("pointerlockchange", onLockChange);
           renderer.dispose();
           if (cv.parentNode) cv.parentNode.removeChild(cv);
@@ -2573,4 +2949,3 @@
   </script>
 </body>
 </html>
-```[cite: 2]
