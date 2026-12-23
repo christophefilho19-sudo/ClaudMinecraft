@@ -271,21 +271,21 @@ const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 document.body.insertBefore(renderer.domElement,$('deviceGate'));
 const scene=new THREE.Scene();
-// noite escura de verdade e mapa sem iluminação própria quando escuro
-const skyDay=new THREE.Color(0x9cc8ff),skySunset=new THREE.Color(0xe88b5a),skyNight=new THREE.Color(0x060913);
+// noite escura de verdade e mapa sem iluminação própria
+const skyDay=new THREE.Color(0x9cc8ff),skySunset=new THREE.Color(0xe88b5a),skyNight=new THREE.Color(0x050811);
 scene.background=skyDay.clone();scene.fog=new THREE.Fog(0x9cc8ff,42,96);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,220);camera.rotation.order='YXZ';
-const ambLight=new THREE.AmbientLight(0xffffff,.85);scene.add(ambLight);
-const sunLight=new THREE.DirectionalLight(0xffffff,.5);scene.add(sunLight);
+const ambLight=new THREE.AmbientLight(0xffffff,1);scene.add(ambLight);
+const sunLight=new THREE.DirectionalLight(0xffffff,0);scene.add(sunLight);
 
 const sunSprite=new THREE.Mesh(new THREE.PlaneGeometry(14,14),new THREE.MeshBasicMaterial({map:makeSunTex(),transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide}));
 const moonSprite=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshBasicMaterial({map:makeHalfMoonTex(),transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide}));
 scene.add(sunSprite,moonSprite);
 
 const atlasTex=makeAtlas();
-// MeshLambertMaterial para o mapa reagir à iluminação real do céu/noite/cavernas e das tochas
-const blockMat=new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true,side:THREE.DoubleSide});
-const waterMat=new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide});
+// MeshBasicMaterial para as texturas aparecerem sempre nítidas e controladas por vertexColors
+const blockMat=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,side:THREE.DoubleSide});
+const waterMat=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide});
 const selBox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01,1.01,1.01)),new THREE.LineBasicMaterial({color:0x111111,transparent:true,opacity:.65}));
 selBox.visible=false;scene.add(selBox);
 const crack=new THREE.Mesh(new THREE.BoxGeometry(1.02,1.02,1.02),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,depthWrite:false}));
@@ -335,7 +335,7 @@ function iconNode(id){
 }
 
 const handPivot=new THREE.Group();handPivot.position.set(.44,-.33,-.52);camera.add(handPivot);scene.add(camera);
-const skinM=new THREE.MeshLambertMaterial({color:0xecbe96}),sleeveM=new THREE.MeshLambertMaterial({color:0x18a8a8});
+const skinM=new THREE.MeshBasicMaterial({color:0xecbe96}),sleeveM=new THREE.MeshBasicMaterial({color:0x18a8a8});
 const arm=new THREE.Group();arm.rotation.set(Math.PI*.36,.06,-.08);
 const aSl=new THREE.Mesh(new THREE.BoxGeometry(.15,.22,.15),sleeveM);aSl.position.y=.12;
 const aFo=new THREE.Mesh(new THREE.BoxGeometry(.14,.22,.14),skinM);aFo.position.y=-.09;
@@ -343,11 +343,11 @@ const aPa=new THREE.Mesh(new THREE.BoxGeometry(.145,.12,.145),skinM);aPa.positio
 arm.add(aSl,aFo,aPa);handPivot.add(arm);
 const heldBlock=new THREE.Mesh(blockGeo(1,.27),blockMat);heldBlock.position.set(-.04,-.12,-.08);heldBlock.rotation.set(.25,.55,0);handPivot.add(heldBlock);
 const heldTool=new THREE.Group();
-const hA=new THREE.Mesh(new THREE.BoxGeometry(.06,.4,.06),new THREE.MeshLambertMaterial({color:0x8a5d2b}));hA.position.y=-.12;
-const hH=new THREE.Mesh(new THREE.BoxGeometry(.3,.08,.08),new THREE.MeshLambertMaterial({color:0x9a9a9a}));hH.position.y=.06;
+const hA=new THREE.Mesh(new THREE.BoxGeometry(.06,.4,.06),new THREE.MeshBasicMaterial({color:0x8a5d2b}));hA.position.y=-.12;
+const hH=new THREE.Mesh(new THREE.BoxGeometry(.3,.08,.08),new THREE.MeshBasicMaterial({color:0x9a9a9a}));hH.position.y=.06;
 heldTool.add(hA,hH);heldTool.position.set(-.03,-.14,-.08);heldTool.rotation.set(.35,.2,-.35);handPivot.add(heldTool);
 const heldTorch=new THREE.Group();
-const tS=new THREE.Mesh(new THREE.BoxGeometry(.07,.36,.07),new THREE.MeshLambertMaterial({color:0x9e6b38}));tS.position.y=-.08;
+const tS=new THREE.Mesh(new THREE.BoxGeometry(.07,.36,.07),new THREE.MeshBasicMaterial({color:0x9e6b38}));tS.position.y=-.08;
 const tF=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,.11),new THREE.MeshBasicMaterial({color:0xffcf40}));tF.position.y=.12;
 heldTorch.add(tS,tF);heldTorch.position.set(-.03,-.14,-.08);heldTorch.rotation.set(.28,0,-.12);handPivot.add(heldTorch);
 heldBlock.visible=heldTool.visible=heldTorch.visible=false;
@@ -371,6 +371,14 @@ function hasOverheadShade(x,y,z){
   if(isSolid(b)&&b!==11)return true;
  }
  return false;
+}
+function torchLightAt(x,y,z){
+ let boost=0;
+ for(const tr of torches.values()){
+  const d=Math.hypot(tr.x+.5-x,tr.y+.5-y,tr.z+.5-z);
+  if(d<10)boost=Math.max(boost,(1-d/10)*.95);
+ }
+ return boost;
 }
 function genData(cx,cz){
  const d=new Uint8Array(CS*CH*CS),ix=(lx,y,lz)=>(y*CS+lz)*CS+lx;
@@ -409,6 +417,7 @@ function buildMesh(c){
  const S={p:[],u:[],c:[],i:[],n:0},W={p:[],u:[],c:[],i:[],n:0};
  const FC=[[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[0,0,0],[1,0,0],[1,0,1]],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]];
  const FN=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],SH=[.85,.85,1,.5,.75,.75];
+ const night=isNight();
  for(let y=0;y<CH;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){
   const id=c.d[(y*CS+lz)*CS+lx];
   if(!id||id===38)continue;
@@ -416,6 +425,11 @@ function buildMesh(c){
   if(!wat&&!(B[id]&&B[id].f))continue;
   const gx=c.cx*CS+lx,gz=c.cz*CS+lz,f=wat?[17,17,17]:B[id].f,hT=wat?wLvl(id)/9:1;
   const shaded=!wat&&hasOverheadShade(gx,y,gz);
+  const tBoost=torchLightAt(gx+.5,y+.5,gz+.5);
+  let envMul=1;
+  if(shaded)envMul*=.42;
+  if(night)envMul*=.14;
+  envMul=clamp(envMul+tBoost*(night||shaded?1:.22),.08,1.15);
   for(let fi=0;fi<6;fi++){
    const [dx,dy,dz]=FN[fi],nb=getB(gx+dx,y+dy,gz+dz);
    if(wat){if(isWater(nb)||isSolid(nb))continue}
@@ -423,10 +437,10 @@ function buildMesh(c){
    const t=fi===2?f[0]:fi===3?f[2]:f[1],tc=t%5,tr=Math.floor(t/5);
    const u0=tc/5,u1=(tc+1)/5,v1=1-tr/5,v0=1-(tr+1)/5;
    const uvs=[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],cr=FC[fi];
-   let s=SH[fi];
-   if(shaded)s*=(fi===2?.52:.68);
+   const s=SH[fi]*envMul;
+   const rCol=clamp(s+tBoost*.45,0,1.25),gCol=clamp(s+tBoost*.3,0,1.2),bCol=clamp(s+tBoost*.08,0,1.15);
    const M=wat?W:S;
-   for(let k=0;k<4;k++){const q=cr[k];M.p.push(lx+q[0],y+(wat?q[1]*hT:q[1]),lz+q[2]);M.u.push(uvs[k][0],uvs[k][1]);M.c.push(s,s,s)}
+   for(let k=0;k<4;k++){const q=cr[k];M.p.push(lx+q[0],y+(wat?q[1]*hT:q[1]),lz+q[2]);M.u.push(uvs[k][0],uvs[k][1]);M.c.push(rCol,gCol,bCol)}
    M.i.push(M.n,M.n+1,M.n+2,M.n,M.n+2,M.n+3);M.n+=4;
   }
  }
@@ -436,6 +450,13 @@ function buildMesh(c){
  c.mesh.position.set(c.cx*CS,0,c.cz*CS);c.wm.position.copy(c.mesh.position);scene.add(c.mesh,c.wm);
 }
 const rb=(cx,cz)=>{const c=chunks.get(ck(cx,cz));if(c)buildMesh(c)};
+let lastLightNight=null;
+function refreshWorldLighting(){
+ const n=isNight();
+ if(n===lastLightNight)return;
+ lastLightNight=n;
+ for(const c of chunks.values())buildMesh(c);
+}
 function syncTorch(x,y,z,old,id){
  const k=x+','+y+','+z;
  if(old===38&&id!==38&&torches.has(k)){
@@ -445,14 +466,17 @@ function syncTorch(x,y,z,old,id){
  }
  if(id===38&&!torches.has(k)){
   const g=new THREE.Group();
-  const s=new THREE.Mesh(new THREE.BoxGeometry(.12,.6,.12),new THREE.MeshLambertMaterial({color:0x9e6b38}));
+  const s=new THREE.Mesh(new THREE.BoxGeometry(.12,.6,.12),new THREE.MeshBasicMaterial({color:0x9e6b38}));
   const f=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.16),new THREE.MeshBasicMaterial({color:0xffcf40}));f.position.y=.4;
   g.add(s,f);g.position.set(x+.5,y+.3,z+.5);
-  // luz forte da tocha para iluminar ambientes escuros e cavernas
-  const pt=new THREE.PointLight(0xffb43b,3.8,16,1.1);
+  const pt=new THREE.PointLight(0xffb43b,4.5,16,1.1);
   pt.position.set(x+.5,y+.8,z+.5);
   scene.add(g,pt);
   torches.set(k,{grp:g,light:pt,x,y,z});
+ }
+ if(old===38||id===38){
+  const cx=Math.floor(x/CS),cz=Math.floor(z/CS);
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)rb(cx+dx,cz+dz);
  }
 }
 const markWater=(x,y,z)=>{if(isWater(getB(x,y,z)))waterSet.add(x+','+y+','+z)};
@@ -515,17 +539,16 @@ function flowWater(){
  }
 }
 
-// itens dropados no mundo com gravidade e coleta por proximidade
 function createDropMesh(id){
  const g=new THREE.Group();
  if(B[id]&&B[id].f){
   const m=new THREE.Mesh(blockGeo(id,.34),blockMat);g.add(m);
  }else if(id===38){
-  const s=new THREE.Mesh(new THREE.BoxGeometry(.07,.28,.07),new THREE.MeshLambertMaterial({color:0x9e6b38}));
+  const s=new THREE.Mesh(new THREE.BoxGeometry(.07,.28,.07),new THREE.MeshBasicMaterial({color:0x9e6b38}));
   const f=new THREE.Mesh(new THREE.BoxGeometry(.1,.1,.1),new THREE.MeshBasicMaterial({color:0xffcf40}));f.position.y=.18;
   g.add(s,f);
  }else{
-  const m=new THREE.Mesh(new THREE.BoxGeometry(.24,.24,.24),new THREE.MeshLambertMaterial({color:colOf(id)}));g.add(m);
+  const m=new THREE.Mesh(new THREE.BoxGeometry(.24,.24,.24),new THREE.MeshBasicMaterial({color:colOf(id)}));g.add(m);
  }
  return g;
 }
@@ -577,20 +600,18 @@ function updDrops(dt){
  }
 }
 
-// mobs pacíficos + zumbis (olhos pretos, mais lentos, piscam vermelho, até 2 em caverna, sincronizados com todos)
 const SHAPE={cow:[0xf1efe9,0x5a3a20],pig:[0xf2a7b0,0xe58a96],sheep:[0xf4f4f4,0x333333]};
 let ZFACE=null;
 function zombieFaceTex(){
  const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
  g.fillStyle='#528c46';g.fillRect(0,0,16,16);
  g.fillStyle='#3c6b33';g.fillRect(0,0,16,3);
- // olhos pretos
  g.fillStyle='#080808';g.fillRect(2,6,3,3);g.fillRect(11,6,3,3);
  g.fillStyle='#2a4a24';g.fillRect(5,12,6,2);
  const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
 function makeAnimal(kind){
- const [bc,hc]=SHAPE[kind],M=c=>new THREE.MeshLambertMaterial({color:c}),g=new THREE.Group(),legs=[];
+ const [bc,hc]=SHAPE[kind],M=c=>new THREE.MeshBasicMaterial({color:c}),g=new THREE.Group(),legs=[];
  const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.6,.5),M(bc));body.position.y=.65;g.add(body);
  const head=new THREE.Mesh(new THREE.BoxGeometry(.45,.45,.45),M(hc));head.position.set(0,.85,.5);g.add(head);
  for(const [x,z] of [[-.3,.2],[.3,.2],[-.3,-.2],[.3,-.2]]){
@@ -601,8 +622,8 @@ function makeAnimal(kind){
 }
 function makeZombieRig(){
  ZFACE=ZFACE||zombieFaceTex();
- const M=c=>new THREE.MeshLambertMaterial({color:c});
- const skin=M(0x528c46),fc=new THREE.MeshLambertMaterial({map:ZFACE}),shirt=M(0x2c7a82),pants=M(0x283668);
+ const M=c=>new THREE.MeshBasicMaterial({color:c});
+ const skin=M(0x528c46),fc=new THREE.MeshBasicMaterial({map:ZFACE}),shirt=M(0x2c7a82),pants=M(0x283668);
  const g=new THREE.Group();
  const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[skin,skin,skin,skin,fc,skin]);head.position.y=1.75;g.add(head);
  const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.25),shirt);body.position.y=1.125;g.add(body);
@@ -614,7 +635,10 @@ function makeZombieRig(){
 }
 function setZombieFlash(m,on){
  if(!m.rig||!m.rig.mats)return;
- for(const mt of m.rig.mats)mt.emissive.setHex(on?0xaa1111:0);
+ m.rig.mats[0].color.setHex(on?0xff2a2a:0x528c46);
+ m.rig.mats[1].color.setHex(on?0xff4444:0xffffff);
+ m.rig.mats[2].color.setHex(on?0xff2a2a:0x2c7a82);
+ m.rig.mats[3].color.setHex(on?0xff2a2a:0x283668);
 }
 function spawnDust(x,y,z){
  const pm=new THREE.MeshBasicMaterial({color:0x788574});
@@ -731,7 +755,6 @@ function updMobs(dt){
    if(m.kind==='zombie'){
     const {target,dist}=nearestPlayerTo(m.x,m.z);
     const dx=target.x-m.x,dz=target.z-m.z,d=dist;
-    // zumbi mais lento (2.05) e persegue quem estiver mais perto (jogador ou amigo)
     m.mv=d>1.1&&d<28;
     if(d<28){m.r=Math.atan2(-dx,-dz)}
     if(m.mv){const s=Math.min(d,dt*2.05);m.x+=dx/d*s;m.z+=dz/d*s;m.w+=dt*7.5}
@@ -750,7 +773,7 @@ function updMobs(dt){
    m.x+=(m.tx-m.x)*Math.min(1,dt*5);m.z+=(m.tz-m.z)*Math.min(1,dt*5);
    m.mv=Math.hypot(m.tx-m.x,m.tz-m.z)>.1;if(m.mv)m.w+=dt*7.5;
   }
-  if(m.hitT>0){m.hitT=Math.max(0,m.hitT-dt);setZombieFlash(m,m.hitT>0);if(m.body&&m.body.material)m.body.material.emissive.setHex(m.hitT>0?0x991111:0)}
+  if(m.hitT>0){m.hitT=Math.max(0,m.hitT-dt);setZombieFlash(m,m.hitT>0)}
   if(m.kind==='zombie'&&m.cave){
    const gy=Math.floor(m.y);
    let floorY=gy;
@@ -770,7 +793,6 @@ function updMobs(dt){
  }
 }
 
-// personagem
 let FACE=null;
 function faceTex(){
  const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
@@ -780,9 +802,9 @@ function faceTex(){
  const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
 }
 function makeRig(){
- const M=c=>new THREE.MeshLambertMaterial({color:c});
+ const M=c=>new THREE.MeshBasicMaterial({color:c});
  FACE=FACE||faceTex();
- const sk=M(0xecbe96),hr=M(0x46301a),fc=new THREE.MeshLambertMaterial({map:FACE}),shirt=M(0x18a8a8),pants=M(0x2c2c8c);
+ const sk=M(0xecbe96),hr=M(0x46301a),fc=new THREE.MeshBasicMaterial({map:FACE}),shirt=M(0x18a8a8),pants=M(0x2c2c8c);
  const g=new THREE.Group(),neck=new THREE.Group();neck.position.y=1.5;neck.rotation.order='YXZ';g.add(neck);
  const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[sk,sk,hr,sk,fc,sk]);head.position.y=.25;neck.add(head);
  const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.25),shirt);body.position.y=1.125;g.add(body);
@@ -909,7 +931,7 @@ function rightClick(){
  setBlk(x,y,z,bid,true);renderHot();
 }
 function sleep(fromNet){
- skyClock=(Math.floor(skyClock/TOT)+1)*TOT;updSky();
+ skyClock=(Math.floor(skyClock/TOT)+1)*TOT;updSky();refreshWorldLighting();
  msg('Bom dia! Vocês dormiram até o amanhecer.');
  if(!fromNet)send({t:'sleep',skyClock});
 }
@@ -946,7 +968,6 @@ function applyUI(){
 function chooseDevice(t){deviceType=t;$('deviceGate').style.display='none';$('menu').style.display='flex';$('devBadge').textContent=t==='mobile'?'Modo: Celular (Toque)':'Modo: PC (Mouse e Teclado)'}
 function backToGate(){$('menu').style.display='none';$('deviceGate').style.display='flex'}
 
-// noite escura de verdade e iluminação da tocha em locais escuros
 function updSky(){
  const t=skyClock%TOT,night=t>=DAY;
  const a=Math.PI*(night?(t-DAY)/NIGHT:t/DAY);
@@ -959,21 +980,7 @@ function updSky(){
  const sf=!night&&t/DAY>.85?(t/DAY-.85)/.15:0;
  const col=(night?skyNight:skyDay).clone().lerp(skySunset,sf);
  scene.background.copy(col);scene.fog.color.copy(col);
- const inCave=isCave(Math.floor(P.x),Math.floor(P.y+1),Math.floor(P.z),height(Math.floor(P.x),Math.floor(P.z)))||hasOverheadShade(Math.floor(P.x),Math.floor(P.y+1),Math.floor(P.z));
- if(night){
-  ambLight.intensity=.12;
-  sunLight.intensity=.05;
- }else if(inCave){
-  ambLight.intensity=.22;
-  sunLight.intensity=.12;
- }else{
-  ambLight.intensity=.85;
-  sunLight.intensity=.5;
- }
- for(const tr of torches.values()){
-  const d=Math.hypot(tr.x+.5-P.x,tr.y+.5-(P.y+1.5),tr.z+.5-P.z);
-  tr.light.intensity=(night||inCave)?(d<14?5.5:3.5):2.2;
- }
+ refreshWorldLighting();
 }
 
 function update(dt){
@@ -1185,7 +1192,7 @@ addEventListener('pagehide',notifyLeave);
 
 // menu e inventário
 function start(m,code,host){
- mode=m;
+ mode=m;lastLightNight=null;
  if(client){notifyLeave();client.end(true);client=null}
  for(const c of [...chunks.values()])unloadChunk(c);
  for(const tObj of torches.values())scene.remove(tObj.grp,tObj.light);torches.clear();
@@ -1273,7 +1280,7 @@ function craft(i){
  addItem(r.out[0],r.out[1]);buildPanel();
 }
 
-// controles PC (sem W duplo; apenas Ctrl para correr)
+// controles PC
 const pauseEl=$('pause');
 cv.addEventListener('click',()=>{if(playing&&!panelOpen&&!P.dead&&deviceType==='pc')cv.requestPointerLock()});
 pauseEl.onclick=()=>{if(deviceType==='pc'&&!P.dead)cv.requestPointerLock()};
