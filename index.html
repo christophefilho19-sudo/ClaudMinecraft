@@ -93,7 +93,7 @@ input{width:120px;text-transform:uppercase}
 <div id="msg"></div>
 <div id="info"></div>
 <div id="pcTutorial">
-<b>Controles PC:</b> WASD andar · Ctrl correr · Espaço pular/subir · Shift agachar/descer · Q dropar item<br>
+<b>Controles PC:</b> WASD andar · Ctrl correr · Espaço pular (2x Espaço voa/para no criativo) · Shift agachar/descer · Q dropar item<br>
 Clique Esq quebrar/atacar · Clique Dir colocar/bancada/cama/comer · Roda/1-9 hotbar · E inv · T tp · F5 câmera
 </div>
 <div id="stats"></div>
@@ -363,6 +363,7 @@ function syncHeld(){
 }
 
 const chunks=new Map(),mods=new Map(),mobs=new Map(),others=new Map(),torches=new Map(),waterSet=new Set(),drops=new Map(),dyingMobs=[],dustParts=[];
+const recentMods=[];
 const ck=(cx,cz)=>cx+','+cz;
 function getB(x,y,z){if(y<0||y>=CH)return 0;const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));if(!c)return 0;return c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]}
 function hasOverheadShade(x,y,z){
@@ -480,25 +481,43 @@ function syncTorch(x,y,z,old,id){
  }
 }
 const markWater=(x,y,z)=>{if(isWater(getB(x,y,z)))waterSet.add(x+','+y+','+z)};
+function trackMod(k,id){
+ const idx=recentMods.findIndex(m=>m[0]===k);
+ if(idx!==-1)recentMods.splice(idx,1);
+ recentMods.push([k,id]);
+ if(recentMods.length>80)recentMods.shift();
+}
 function setBlk(x,y,z,id,net){
  if(y<0||y>=CH)return;
+ const k=x+','+y+','+z;
  const old=getB(x,y,z);
- mods.set(x+','+y+','+z,id);
+ mods.set(k,id);
+ if(net)trackMod(k,id);
  const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));
  if(c){c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]=id;buildMesh(c)}
- if(c)for(let yy=0;yy<y;yy++)if(c.d[(yy*CS+(z-cz*CS))*CS+(x-cx*CS)]){buildMesh(c);break}
  const lx=x-cx*CS,lz=z-cz*CS;
  if(lx===0)rb(cx-1,cz);if(lx===CS-1)rb(cx+1,cz);if(lz===0)rb(cx,cz-1);if(lz===CS-1)rb(cx,cz+1);
  syncTorch(x,y,z,old,id);
  for(const [dx,dy,dz] of [[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])markWater(x+dx,y+dy,z+dz);
- if(net)send({t:'blk',x,y,z,id});
+ if(net)send({t:'blk',x,y,z,id},1);
 }
 function applyMods(list){
  const dirty=new Set();
  for(const [k,v] of list){
-  const [x,y,z]=k.split(',').map(Number);const old=getB(x,y,z);mods.set(k,v);
+  const [x,y,z]=k.split(',').map(Number);
+  if(mods.get(k)===v)continue;
+  const old=getB(x,y,z);
+  mods.set(k,v);
   const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));
-  if(c){c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]=v;dirty.add(c)}
+  if(c){
+   c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]=v;
+   dirty.add(c);
+   const lx=x-cx*CS,lz=z-cz*CS;
+   if(lx===0&&chunks.has(ck(cx-1,cz)))dirty.add(chunks.get(ck(cx-1,cz)));
+   if(lx===CS-1&&chunks.has(ck(cx+1,cz)))dirty.add(chunks.get(ck(cx+1,cz)));
+   if(lz===0&&chunks.has(ck(cx,cz-1)))dirty.add(chunks.get(ck(cx,cz-1)));
+   if(lz===CS-1&&chunks.has(ck(cx,cz+1)))dirty.add(chunks.get(ck(cx,cz+1)));
+  }
   syncTorch(x,y,z,old,v);
  }
  for(const c of dirty)buildMesh(c);
@@ -558,12 +577,12 @@ function spawnDrop(did,id,n,x,y,z,vx,vy,vz,net){
  mesh.position.set(x,y,z);
  scene.add(mesh);
  drops.set(did,{id:did,itemId:id,n,x,y,z,vx,vy,vz,mesh,age:0});
- if(net)send({t:'drop',did,itemId:id,n,x,y,z,vx,vy,vz});
+ if(net)send({t:'drop',did,itemId:id,n,x,y,z,vx,vy,vz},1);
 }
 function removeDrop(did,net){
  const dr=drops.get(did);if(!dr)return;
  scene.remove(dr.mesh);drops.delete(did);
- if(net)send({t:'pickup',did});
+ if(net)send({t:'pickup',did},1);
 }
 function dropSelectedItem(){
  if(!playing||P.dead)return;
@@ -692,10 +711,10 @@ function ensureRemoteZombie(k,x,y,z,r){
 }
 function broadcastZombieState(m,caveFlag=false){
  if(!client)return;
- send({t:'z_spawn',k:m.k,x:m.x,y:m.y,z:m.z,r:m.r,cave:caveFlag?1:0});
+ send({t:'z_spawn',k:m.k,x:m.x,y:m.y,z:m.z,r:m.r,cave:caveFlag?1:0},1);
 }
 function spawnNightZombie(){
- const sim=!client||isHost||others.size===0;
+ const sim=!client||isHost;
  if(!sim||!isNight())return;
  const zCount=[...mobs.values()].filter(m=>m.kind==='zombie').length;
  if(zCount>=6)return;
@@ -707,7 +726,7 @@ function spawnNightZombie(){
  broadcastZombieState(m,false);
 }
 function spawnCaveZombies(){
- const sim=!client||isHost||others.size===0;
+ const sim=!client||isHost;
  if(!sim)return;
  const caveZ=[...mobs.values()].filter(m=>m.kind==='zombie'&&m.cave).length;
  if(caveZ>=2)return;
@@ -737,7 +756,7 @@ function killMob(m,net,animate=false){
   scene.add(grp);
   dyingMobs.push({g:grp,x:m.x,y:m.y,z:m.z,t:0});
  }
- if(net)send({t:'mkill',k:m.k,anim:animate?1:0});
+ if(net)send({t:'mkill',k:m.k,anim:animate?1:0},1);
 }
 function nearestPlayerTo(x,z){
  let best={x:P.x,y:P.y,z:P.z,isLocal:true,id:MY_ID},bd=Math.hypot(P.x-x,P.z-z);
@@ -750,7 +769,7 @@ function nearestPlayerTo(x,z){
 }
 let caveChkT=0;
 function updMobs(dt){
- const sim=!client||isHost||others.size===0;
+ const sim=!client||isHost;
  if(sim&&isNight()){zomSpawnT+=dt;if(zomSpawnT>=4.5){zomSpawnT=0;spawnNightZombie()}}
  if(sim){caveChkT+=dt;if(caveChkT>=3){caveChkT=0;spawnCaveZombies()}}
  for(const m of [...mobs.values()]){
@@ -868,9 +887,10 @@ function getO(id){
  return o;
 }
 
-const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,walk:false,sprint:false,crouch:false,crouchAmt:0,ph:0,hp:20,hunger:20,hot:[],sel:0,dead:false,deathAmt:0,fallStartY:null,fallPeakY:null};
+const P={x:0,y:0,z:0,vy:0,yaw:0,pitch:0,body:0,g:false,flying:false,walk:false,sprint:false,crouch:false,crouchAmt:0,ph:0,hp:20,hunger:20,hot:[],sel:0,dead:false,deathAmt:0,fallStartY:null,fallPeakY:null};
+let lastJumpPressT=0;
 let deviceType='pc',mode='survival',playing=false,panelOpen=false,panelMode='inv',pickedSlot=null,view3=false,hold=false,brk={k:'',p:0};
-let netT=0,mobT=0,tT=0,msgT=0,swingT=0,dmgFlashT=0,skyClock=0;
+let netT=0,mobT=0,tT=0,blkSyncT=0,msgT=0,swingT=0,dmgFlashT=0,skyClock=0;
 let client=null,isHost=false,room='',topic='';
 const MY_ID='p'+Math.random().toString(36).slice(2,8);
 const keys={};
@@ -879,6 +899,20 @@ const count=id=>P.hot.reduce((a,s)=>a+(s&&s.id===id?s.n:0),0);
 const tierOK=req=>!req||(req==='wood'?count(31)+count(32)>0:count(32)>0);
 const isNight=()=>skyClock%TOT>=DAY;
 const hitable=id=>isSolid(id)||id===38;
+
+function triggerCreativeJumpDoubleTap(){
+ if(!playing||P.dead||mode!=='creative')return;
+ const now=performance.now();
+ if(now-lastJumpPressT<=320){
+  P.flying=!P.flying;
+  if(P.flying)P.vy=3.2;
+  else P.vy=0;
+  lastJumpPressT=0;
+  msg(P.flying?'Voando no Criativo (2x pular para parar)':'Parou de voar');
+ }else{
+  lastJumpPressT=now;
+ }
+}
 
 function flashDamage(){
  dmgFlashT=.28;
@@ -895,7 +929,7 @@ function damagePlayer(amt){
 }
 function respawnPlayer(){
  if(!P.dead)return;
- P.dead=false;P.deathAmt=0;
+ P.dead=false;P.deathAmt=0;P.flying=false;lastJumpPressT=0;
  P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.hp=20;P.hunger=20;
  P.fallStartY=null;P.fallPeakY=null;
  $('deathScreen').style.display='none';
@@ -974,7 +1008,7 @@ function rightClick(){
 function sleep(fromNet){
  skyClock=(Math.floor(skyClock/TOT)+1)*TOT;updSky();refreshWorldLighting();
  msg('Bom dia! Vocês dormiram até o amanhecer.');
- if(!fromNet)send({t:'sleep',skyClock});
+ if(!fromNet)send({t:'sleep',skyClock},1);
 }
 function addItem(id,n=1){
  const tool=!!(I[id]&&I[id].tool),max=tool?1:64;
@@ -1032,7 +1066,7 @@ function update(dt){
  }
  if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
  skyClock+=dt;
- if(client&&isHost){tT+=dt;if(tT>2){tT=0;send({t:'time',skyClock})}}
+ if(client&&isHost){tT+=dt;if(tT>2){tT=0;send({t:'time',skyClock},0)}}
  updSky();
  updDrops(dt);updDyingMobs(dt);updDust(dt);
 
@@ -1045,18 +1079,19 @@ function update(dt){
   return;
  }
 
+ if(mode!=='creative')P.flying=false;
  const wasGrounded=P.g;
  P.crouch=mode==='survival'&&!!keys['shift'];
  P.crouchAmt+=((P.crouch?1:0)-P.crouchAmt)*Math.min(1,dt*14);
  const inW=isWater(getB(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z)));
  P.sprint=!P.crouch&&!inW&&(!!keys['control']||!!keys['sprint'])&&!!keys['w'];
- let sp=mode==='creative'?(P.sprint?9.5:5.5):P.crouch?2.1:(P.sprint?6.8:4.3);
+ let sp=mode==='creative'?(P.flying?(P.sprint?12:7.5):(P.sprint?9.5:5.5)):P.crouch?2.1:(P.sprint?6.8:4.3);
  if(inW)sp*=.55;
  let ix=(keys['w']?1:0)-(keys['s']?1:0),iz=(keys['d']?1:0)-(keys['a']?1:0);
  if(ix&&iz){ix*=.7071;iz*=.7071}
  const s=Math.sin(P.yaw),c=Math.cos(P.yaw),dirX=-s*ix+c*iz,dirZ=-c*ix-s*iz;
  P.walk=!!(ix||iz);
- if(mode==='creative')P.vy=(keys[' ']?6:0)-(keys['shift']?6:0);
+ if(mode==='creative'&&P.flying)P.vy=(keys[' ']?6.5:0)-(keys['shift']?6.5:0);
  else if(inW)P.vy=keys[' ']?3:Math.max(-1.5,P.vy-6*dt);
  else{
   if(keys[' ']&&P.g){
@@ -1076,6 +1111,7 @@ function update(dt){
  if(hit()){
   if(dy<0){
    P.g=true;
+   if(mode==='creative'&&P.flying)P.flying=false;
    if(mode==='survival'&&!inW&&P.fallPeakY!==null){
     const fallDist=P.fallPeakY-P.y;
     if(fallDist>=4){
@@ -1130,17 +1166,21 @@ function update(dt){
   camera.rotation.set(P.pitch,P.yaw,0);
  }
  if(client){
-  netT+=dt;mobT+=dt;
-  if(netT>.06){netT=0;send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0})}
-  const canSyncMobs=isHost||others.size===0;
-  if(canSyncMobs&&mobT>.15){
+  netT+=dt;mobT+=dt;blkSyncT+=dt;
+  if(netT>.06){netT=0;send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0},0)}
+  if(isHost&&mobT>.15){
    mobT=0;
-   send({t:'mobs',m:[...mobs.values()].slice(0,120).map(m=>[m.k,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.r.toFixed(2),m.kind==='zombie'?1:0,m.cave?1:0])});
+   send({t:'mobs',m:[...mobs.values()].slice(0,120).map(m=>[m.k,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.r.toFixed(2),m.kind==='zombie'?1:0,m.cave?1:0])},0);
+  }
+  if(isHost&&blkSyncT>3&&recentMods.length){
+   blkSyncT=0;
+   send({t:'blk_batch',mods:recentMods},1);
   }
  }
  const ph=isNight()?'Noite':'Dia';
  const spTxt=P.sprint?' · Correndo':'';
- $('stats').textContent=mode==='survival'?`❤ ${Math.ceil(P.hp)}   🍗 ${Math.ceil(P.hunger)}   ${ph}${spTxt}`:`CRIATIVO · ${ph}${spTxt}`;
+ const flTxt=(mode==='creative'&&P.flying)?' · Voando':'';
+ $('stats').textContent=mode==='survival'?`❤ ${Math.ceil(P.hp)}   🍗 ${Math.ceil(P.hunger)}   ${ph}${spTxt}`:`CRIATIVO · ${ph}${flTxt}${spTxt}`;
  $('info').textContent=`${room?'Sala '+room+' · '+(others.size+1)+' jog.':'Um jogador'} | X ${Math.floor(P.x)} Y ${Math.floor(P.y)} Z ${Math.floor(P.z)} | ${deviceType==='mobile'?'Toque':'F5: câmera'}`;
 }
 let lastT=performance.now();
@@ -1152,13 +1192,13 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-function send(d){if(client&&client.connected){d.from=MY_ID;client.publish(topic,JSON.stringify(d),{qos:0})}}
+function send(d,qos=0){if(client&&client.connected){d.from=MY_ID;client.publish(topic,JSON.stringify(d),{qos})}}
 function connectMP(code,host){
  room=code;isHost=host;topic='meu_jogo_sala/'+code;
  const clientId=MY_ID+'_'+Date.now().toString(36);
  client=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId,clean:true,keepalive:20,reconnectPeriod:1200,connectTimeout:8000});
- client.on('connect',()=>{client.subscribe(topic,{qos:0},()=>send({t:'join'}));status('Sala '+code+' conectada');msg('Sala '+code+(host?' (você é o host)':''));applyUI()});
- client.on('reconnect',()=>{client.subscribe(topic,{qos:0},()=>send({t:'join'}));status('Reconectado')});
+ client.on('connect',()=>{client.subscribe(topic,{qos:1},()=>send({t:'join'},1));status('Sala '+code+' conectada');msg('Sala '+code+(host?' (você é o host)':''));applyUI()});
+ client.on('reconnect',()=>{client.subscribe(topic,{qos:1},()=>send({t:'join'},1));status('Reconectado')});
  client.on('message',(tp,buf)=>{let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(!d||d.from===MY_ID)return;onNet(d)});
  client.on('error',e=>status('Erro: '+e.message));
  client.on('offline',()=>status('Offline, tentando de novo...'));
@@ -1173,7 +1213,7 @@ function tpGoTo(targetId){
 }
 function tpPullPlayer(targetId){
  if(!isHost)return;
- send({t:'tp_pull',target:targetId,x:P.x,y:P.y,z:P.z});
+ send({t:'tp_pull',target:targetId,x:P.x,y:P.y,z:P.z},1);
  msg('Puxando jogador '+targetId.slice(-4).toUpperCase()+'...');
 }
 function openTpPanel(){
@@ -1188,15 +1228,21 @@ function onNet(d){
  switch(d.t){
   case 'join':
    msg('Um Jogador Entrou!');
-   send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0});
-   {
+   send({t:'pos',x:P.x,y:P.y,z:P.z,by:P.body,hy:norm(P.yaw-P.body),hp:P.pitch,w:P.walk?1:0,c:P.crouch?1:0},0);
+   if(isHost){
     const zList=[...mobs.values()].filter(m=>m.kind==='zombie').map(m=>[m.k,m.x,m.y,m.z,m.r,m.cave?1:0]);
-    send({t:'sync',mods:isHost?[...mods]:[],skyClock:isHost?skyClock:undefined,zList});
+    send({t:'sync',mods:[...mods],skyClock,zList},1);
    }
    if(panelOpen&&panelMode==='tp')buildPanel();
    break;
   case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
-  case 'blk':setBlk(d.x,d.y,d.z,d.id,false);break;
+  case 'blk':
+   trackMod(d.x+','+d.y+','+d.z,d.id);
+   setBlk(d.x,d.y,d.z,d.id,false);
+   break;
+  case 'blk_batch':
+   if(!isHost&&Array.isArray(d.mods)&&d.mods.length)applyMods(d.mods);
+   break;
   case 'sync':
    if(Array.isArray(d.mods)&&d.mods.length)applyMods(d.mods);
    if(typeof d.skyClock==='number')skyClock=d.skyClock;
@@ -1206,11 +1252,24 @@ function onNet(d){
   case 'sleep':if(typeof d.skyClock==='number')skyClock=d.skyClock;sleep(true);break;
   case 'tp_pull':if(d.target===MY_ID){P.x=d.x;P.y=d.y;P.z=d.z;P.vy=0;updChunks();msg('Você foi puxado pelo host!')}break;
   case 'z_spawn':{const zm=ensureRemoteZombie(d.k,d.x,d.y,d.z,d.r);zm.cave=!!d.cave;break}
-  case 'mobs':for(const row of d.m){
-   const [k,x,y,z,r,isZ,isCv]=row;
-   if(isZ){const zm=ensureRemoteZombie(k,x,y,z,r);zm.tx=x;zm.ty=y;zm.tz=z;zm.r=r;zm.cave=!!isCv}
-   else if(!isHost){const m=mobs.get(k);if(m){m.tx=x;m.tz=z;m.r=r}}
-  }break;
+  case 'mobs':{
+   if(isHost)break;
+   const seenZ=new Set();
+   for(const row of d.m){
+    const [k,x,y,z,r,isZ,isCv]=row;
+    if(isZ){
+     seenZ.add(k);
+     const zm=ensureRemoteZombie(k,x,y,z,r);
+     zm.tx=x;zm.ty=y;zm.tz=z;zm.r=r;zm.cave=!!isCv;
+    }else{
+     const m=mobs.get(k);if(m){m.tx=x;m.tz=z;m.r=r}
+    }
+   }
+   for(const m of [...mobs.values()]){
+    if(m.kind==='zombie'&&!seenZ.has(m.k))killMob(m,false,false);
+   }
+   break;
+  }
   case 'mkill':{const m=mobs.get(d.k);if(m)killMob(m,false,!!d.anim);break}
   case 'drop':spawnDrop(d.did,d.itemId,d.n,d.x,d.y,d.z,d.vx,d.vy,d.vz,false);break;
   case 'pickup':removeDrop(d.did,false);break;
@@ -1225,7 +1284,7 @@ function onNet(d){
 }
 function notifyLeave(){
  if(client&&client.connected&&topic){
-  try{client.publish(topic,JSON.stringify({t:'leave',from:MY_ID}),{qos:0})}catch(e){}
+  try{client.publish(topic,JSON.stringify({t:'leave',from:MY_ID}),{qos:1})}catch(e){}
  }
 }
 addEventListener('beforeunload',notifyLeave);
@@ -1239,10 +1298,10 @@ function start(m,code,host){
  for(const dr of [...drops.values()])scene.remove(dr.mesh);drops.clear();
  for(const dm of dyingMobs)scene.remove(dm.g);dyingMobs.length=0;
  for(const dp of dustParts)scene.remove(dp.mesh);dustParts.length=0;
- mods.clear();waterSet.clear();
+ mods.clear();recentMods.length=0;waterSet.clear();
  for(const o of others.values())scene.remove(o.rig.g);others.clear();
  $('deathScreen').style.display='none';
- P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.crouch=false;P.crouchAmt=0;P.sprint=false;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;P.dead=false;P.deathAmt=0;P.fallStartY=null;P.fallPeakY=null;
+ P.x=.5;P.z=.5;P.y=height(0,0)+2;P.vy=0;P.yaw=0;P.pitch=0;P.body=0;P.flying=false;lastJumpPressT=0;P.crouch=false;P.crouchAmt=0;P.sprint=false;P.hp=20;P.hunger=20;P.sel=0;pickedSlot=null;P.dead=false;P.deathAmt=0;P.fallStartY=null;P.fallPeakY=null;
  P.hot=m==='creative'?[1,2,3,4,9,10,11,14,15].map(id=>({id,n:Infinity})):Array(9).fill(null);
  skyClock=0;
  room='';isHost=false;if(code)connectMP(code,host);
@@ -1334,8 +1393,11 @@ addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(!playing||P.dead)return;P.sel=(P.sel+(e.deltaY>0?1:8))%9;renderHot()});
 addEventListener('keydown',e=>{
  if(!playing)return;
- const k=e.key.toLowerCase();keys[k]=true;
+ const k=e.key.toLowerCase();
+ const firstPress=!keys[k];
+ keys[k]=true;
  if(k===' '||k==='control')e.preventDefault();
+ if(k===' '&&firstPress&&!panelOpen&&!P.dead)triggerCreativeJumpDoubleTap();
  if(k==='q'&&!panelOpen&&!P.dead)dropSelectedItem();
  if(k==='e')togglePanel(false);
  if(k==='t'&&room&&isHost){e.preventDefault();openTpPanel()}
@@ -1362,7 +1424,7 @@ sprintBtn.addEventListener('touchstart',spDown,{passive:false});
 sprintBtn.addEventListener('touchend',spUp,{passive:false});
 sprintBtn.addEventListener('touchcancel',spUp,{passive:false});
 const jumpBtn=$('jumpBtn');
-jumpBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();keys[' ']=true;jumpBtn.classList.add('active');setTimeout(()=>{keys[' ']=false;jumpBtn.classList.remove('active')},120)},{passive:false});
+jumpBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();triggerCreativeJumpDoubleTap();keys[' ']=true;jumpBtn.classList.add('active');setTimeout(()=>{keys[' ']=false;jumpBtn.classList.remove('active')},120)},{passive:false});
 const dropBtn=$('dropBtn');
 dropBtn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();dropSelectedItem();dropBtn.classList.add('active');setTimeout(()=>dropBtn.classList.remove('active'),120)},{passive:false});
 
