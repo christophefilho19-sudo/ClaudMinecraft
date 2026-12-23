@@ -456,7 +456,6 @@ function setBlk(x,y,z,id,net){
  mods.set(x+','+y+','+z,id);
  const cx=Math.floor(x/CS),cz=Math.floor(z/CS),c=chunks.get(ck(cx,cz));
  if(c){c.d[(y*CS+(z-cz*CS))*CS+(x-cx*CS)]=id;buildMesh(c)}
- // -- atualiza coluna para sombra de blocos colocados/removidos acima (ass: gemini)
  if(c)for(let yy=0;yy<y;yy++)if(c.d[(yy*CS+(z-cz*CS))*CS+(x-cx*CS)]){buildMesh(c);break}
  const lx=x-cx*CS,lz=z-cz*CS;
  if(lx===0)rb(cx-1,cz);if(lx===CS-1)rb(cx+1,cz);if(lz===0)rb(cx,cz-1);if(lz===CS-1)rb(cx,cz+1);
@@ -522,7 +521,6 @@ function makeAnimal(kind){
  }
  return{g,legs,body};
 }
-// -- modelo humanoide para zumbi (cabeça, tronco, braços estendidos e pernas igual jogador) (ass: gemini)
 function makeZombieRig(){
  const M=c=>new THREE.MeshLambertMaterial({color:c});
  const skin=M(0x528c46),shirt=M(0x2c7a82),pants=M(0x283668);
@@ -861,7 +859,6 @@ function connectMP(code,host){
  client.on('error',e=>status('Erro: '+e.message));
  client.on('offline',()=>status('Offline, tentando de novo...'));
 }
-// -- ações de teleporte: Ir (host vai até o jogador) e Puxar (jogador vem até o host) (ass: gemini)
 function tpGoTo(targetId){
  const o=others.get(targetId);
  if(!o)return;
@@ -891,7 +888,7 @@ function onNet(d){
    if(isHost)send({t:'sync',mods:[...mods],skyClock});
    if(panelOpen&&panelMode==='tp')buildPanel();
    break;
-  case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}}break}
+  case 'pos':{const o=getO(d.from);o.tx=d.x;o.ty=d.y;o.tz=d.z;o.by=d.by;o.hy=d.hy;o.hp=d.hp;o.wk=!!d.w;o.cr=!!d.c;if(o.n){o.x=d.x;o.y=d.y;o.z=d.z;o.n=false}break}
   case 'blk':setBlk(d.x,d.y,d.z,d.id,false);break;
   case 'sync':applyMods(d.mods);if(typeof d.skyClock==='number')skyClock=d.skyClock;break;
   case 'time':if(!isHost&&typeof d.skyClock==='number')skyClock=d.skyClock;break;
