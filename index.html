@@ -102,13 +102,23 @@
     #bossFill { height: 100%; width: 100%; background: linear-gradient(90deg, #a855f7, #f0abfc); }
 
     /* ---------- painéis ---------- */
-    #panel { position: fixed; inset: 0; display: none; background: rgba(0, 0, 0, 0.58); z-index: 40; align-items: center; justify-content: center; }
+    #panel { position: fixed; inset: 0; display: none; background: rgba(0, 0, 0, 0.65); z-index: 80; align-items: center; justify-content: center; }
     #pbody { max-height: 86vh; overflow: auto; min-width: 310px; max-width: 92vw; background: #c6c6c6; color: #222; border: 3px solid #1b1b1b; padding: 12px; text-align: left; }
     #pbody input {
       display: block; width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 7px 8px;
       font: inherit; font-size: 12px; color: #111; background: #fff; border: 2px solid #373737;
       user-select: text; -webkit-user-select: text;
     }
+    .codeBox {
+      background: #1b222c; color: #86efac; border: 2px solid #373737;
+      padding: 8px; margin: 6px 0 10px; font-size: 13px; letter-spacing: 1px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      user-select: text; -webkit-user-select: text;
+    }
+    .codeBox button { width: auto !important; margin: 0 !important; padding: 5px 9px !important; font-size: 11px !important; }
+    .modeChoiceRow { display: flex; gap: 8px; margin: 6px 0 10px; }
+    .modeChoiceBtn { flex: 1; }
+    .modeChoiceBtn.activeMode { background: #1d4ed8 !important; border-color: #fff !important; }
     .grid { display: grid; grid-template-columns: repeat(5, 48px); gap: 6px; justify-content: center; }
     .cell, .invSlot {
       width: 44px; height: 44px; background: #8b8b8b; border: 2px solid #373737;
@@ -257,20 +267,17 @@
     import * as THREE from "three";
 
     /* ==================== consts ==================== */
-
-    // Constantes globais do mundo
-    const CS = 16; // tamanho do chunk (x e z)
-    const CH = 32; // altura do mundo
-    const RD = 3; // distância de render em chunks
-    const DAY = 420; // segundos de dia
-    const NIGHT = 300; // segundos de noite
+    const CS = 16;
+    const CH = 32;
+    const RD = 3;
+    const DAY = 420;
+    const NIGHT = 300;
     const TOT = DAY + NIGHT;
-    const AT = 8; // tiles por linha no atlas
-    const TILE = 16; // pixels por tile
+    const AT = 8;
+    const TILE = 16;
     const ATLAS = AT * TILE;
 
     /* ==================== noise ==================== */
-
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const norm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const lerpA = (a, b, t) => a + norm(b - a) * t;
@@ -306,9 +313,6 @@
     };
 
     /* ==================== blocks ==================== */
-
-    // Definição de blocos, itens e receitas.
-    // f = faces [topo, lateral, base] usando índices de tile do atlas.
     const B = {
       1: { n: "Grama", f: [0, 1, 2], h: 0.6, c: "#5a9a3a", d: 2 },
       2: { n: "Terra", f: [2, 2, 2], h: 0.5, c: "#8a5a33" },
@@ -326,8 +330,6 @@
       14: { n: "Bancada", f: [15, 16, 10], h: 1.2, c: "#a8743e" },
       15: { n: "Cama", f: [18, 19, 10], h: 0.6, c: "#c42e2e" },
       38: { n: "Tocha", h: 0.1, c: "#ffbe3b" },
-
-      // ---- novos blocos (dimensões) ----
       16: { n: "Obsidiana", f: [20, 20, 20], h: 4, c: "#1e1526", p: "stone" },
       50: { n: "Netherrack", f: [21, 21, 21], h: 1.2, c: "#7c342e", p: "wood" },
       51: { n: "Areia das Almas", f: [22, 22, 22], h: 0.6, c: "#5c4c3c" },
@@ -381,9 +383,6 @@
     const nameOf = (id) => (B[id] || I[id] || { n: "" }).n;
 
     /* ==================== textures ==================== */
-
-    // Atlas de texturas em pixel art. As texturas originais (0..19) foram mantidas
-    // exatamente como estavam; as novas (20..29) são só adições.
     function makeAtlas() {
       const cv = document.createElement("canvas");
       cv.width = cv.height = ATLAS;
@@ -402,7 +401,6 @@
         brick: [154, 59, 44], wool: [235, 235, 235],
       };
 
-      // ---------- texturas originais ----------
       T(0, () => { const r = Math.random(); return r < .12 ? col([122, 186, 82], rnd(10)) : r < .24 ? col([70, 128, 46], rnd(10)) : col(PAL.grass, rnd(18)); });
       T(1, (x, y) => { const edge = 3 + (x % 3 === 0 ? 1 : 0) + (x % 5 === 2 ? -1 : 0); return y < edge ? col(PAL.grass, rnd(22)) : col(PAL.dirt, rnd(22)); });
       T(2, () => col(PAL.dirt, rnd(25)));
@@ -424,41 +422,16 @@
       T(18, (x, y) => (y < 6 ? col([242, 242, 242], rnd(10)) : col([196, 46, 46], rnd(14))));
       T(19, (x, y) => (y >= 12 ? col([138, 90, 43], rnd(12)) : col([196, 46, 46], rnd(14))));
 
-      // ---------- novas texturas (dimensões) ----------
-      T(20, (x, y) => {
-        const s = (x * 7 + y * 13) % 5 === 0 ? 12 : 0;
-        return col([30, 22, 40], rnd(9) + s);
-      });
-      T(21, () => {
-        const n = Math.random();
-        return n < .18 ? col([112, 44, 40], rnd(12)) : n < .32 ? col([86, 34, 32], rnd(12)) : col([124, 52, 46], rnd(16));
-      });
-      T(22, (x, y) => {
-        const v = Math.sin(x * .9) * 3 + Math.cos(y * 1.3) * 3;
-        return ((x + y * 2) % 7 === 0) ? col([74, 62, 52], rnd(8)) : col([92, 76, 62], v + rnd(8));
-      });
-      T(23, () => {
-        const n = Math.random();
-        return n < .34 ? "#fff0b8" : n < .62 ? "#f2c44e" : "#c98f2a";
-      });
-      T(24, (x, y) => {
-        const n = ((x * 7 + y * 11) % 17) / 17;
-        return n > .58 ? col([236, 122, 42], rnd(18)) : col([64, 42, 38], rnd(12));
-      });
+      T(20, (x, y) => { const s = (x * 7 + y * 13) % 5 === 0 ? 12 : 0; return col([30, 22, 40], rnd(9) + s); });
+      T(21, () => { const n = Math.random(); return n < .18 ? col([112, 44, 40], rnd(12)) : n < .32 ? col([86, 34, 32], rnd(12)) : col([124, 52, 46], rnd(16)); });
+      T(22, (x, y) => { const v = Math.sin(x * .9) * 3 + Math.cos(y * 1.3) * 3; return ((x + y * 2) % 7 === 0) ? col([74, 62, 52], rnd(8)) : col([92, 76, 62], v + rnd(8)); });
+      T(23, () => { const n = Math.random(); return n < .34 ? "#fff0b8" : n < .62 ? "#f2c44e" : "#c98f2a"; });
+      T(24, (x, y) => { const n = ((x * 7 + y * 11) % 17) / 17; return n > .58 ? col([236, 122, 42], rnd(18)) : col([64, 42, 38], rnd(12)); });
       T(25, () => (Math.random() < .13 ? col([238, 234, 222], rnd(10)) : col([124, 52, 46], rnd(16))));
       T(26, () => (Math.random() < .10 ? col([214, 212, 168], rnd(8)) : col([228, 226, 178], rnd(14))));
-      T(27, (x, y) => {
-        const n = ((x * 3 + y * 5) % 11) / 11;
-        return n < .32 ? "#c084fc" : n < .64 ? "#7c3aed" : "#a855f7";
-      });
-      T(28, (x, y) => {
-        const n = ((x * 5 + y * 3) % 13) / 13;
-        return n < .32 ? "#67e8f9" : n < .64 ? "#0e7490" : "#22d3ee";
-      });
-      T(29, (x, y) => {
-        const n = ((x * 7 + y * 11) % 17) / 17;
-        return n < .3 ? "#ffb020" : n < .66 ? "#f97316" : "#c2410c";
-      });
+      T(27, (x, y) => { const n = ((x * 3 + y * 5) % 11) / 11; return n < .32 ? "#c084fc" : n < .64 ? "#7c3aed" : "#a855f7"; });
+      T(28, (x, y) => { const n = ((x * 5 + y * 3) % 13) / 13; return n < .32 ? "#67e8f9" : n < .64 ? "#0e7490" : "#22d3ee"; });
+      T(29, (x, y) => { const n = ((x * 7 + y * 11) % 17) / 17; return n < .3 ? "#ffb020" : n < .66 ? "#f97316" : "#c2410c"; });
 
       const t = new THREE.CanvasTexture(cv);
       t.magFilter = t.minFilter = THREE.NearestFilter;
@@ -546,7 +519,6 @@
     }
 
     /* ==================== worldgen ==================== */
-
     const DIMS = {
       overworld: { name: "Mundo", sky: "#9cc8ff", skyNight: "#050811", sunset: "#e88b5a", fog: [42, 96], env: 1, cycle: true, mobs: "animals" },
       nether: { name: "Nether", sky: "#2b0b0c", fog: [9, 44], env: 0.62, cycle: false, mobs: "piglin" },
@@ -554,7 +526,6 @@
     };
 
     const isCave = (gx, y, gz, h) => y >= 2 && y <= h - 3 && Math.abs(vn3(gx / 10, y / 7, gz / 10, 19) - .5) < .065;
-
     const owH = (x, z) => Math.floor(10 + vn(x / 24, z / 24) * 10 + vn(x / 7, z / 7) * 3);
     const netherH = (x, z) => Math.floor(12 + vn(x / 16, z / 16) * 8 + vn(x / 6, z / 6) * 3);
 
@@ -667,8 +638,6 @@
     }
 
     /* ==================== dragon ==================== */
-
-    // Dragão chefe do Fim: constantes e construção do modelo.
     const DRAGON = { hp: 90, speed: 5.5, dmg: 4, orbit: 16, diveSpeed: 14 };
 
     function makeDragonRig() {
@@ -751,7 +720,6 @@
     }
 
     /* ==================== engine ==================== */
-
     const PORTAL_TIME = 1.1;
 
     const MOB_DEF = {
@@ -767,7 +735,6 @@
     function createGame() {
       const $ = (id) => document.getElementById(id);
 
-      /* ============================ renderer ============================ */
       const host = $("canvasHost");
       const cv = document.createElement("canvas");
       host.appendChild(cv);
@@ -808,7 +775,6 @@
       crack.visible = false;
       scene.add(crack);
 
-      /* ============================ geometria ============================ */
       function blockGeo(id, size = 1) {
         const f = B[id].f;
         const FC = [[[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]]];
@@ -835,7 +801,6 @@
         return g;
       }
 
-      /* ============================ ícones ============================ */
       const iconCache = new Map();
       let iR = null, iS = null, iC = null;
       function getIcon(id) {
@@ -905,7 +870,6 @@
         return itemEl(id);
       }
 
-      /* ============================ mão ============================ */
       const handPivot = new THREE.Group();
       handPivot.position.set(.44, -.33, -.52);
       camera.add(handPivot);
@@ -939,7 +903,6 @@
       handPivot.add(heldTorch);
       heldBlock.visible = heldTool.visible = heldTorch.visible = false;
 
-      /* ============================ estado do mundo ============================ */
       const worlds = {};
       for (const k of Object.keys(DIMS)) {
         worlds[k] = { chunks: new Map(), mods: new Map(), waterSet: new Set(), lights: new Map(), drops: new Map(), mobs: new Map(), dragonDead: false };
@@ -964,13 +927,23 @@
       let disposed = false;
       const keys = {};
 
+      /* ==================== helper de geração de código ==================== */
+      function generateRoomCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let part1 = "", part2 = "";
+        for (let i = 0; i < 4; i++) part1 += chars[Math.floor(Math.random() * chars.length)];
+        for (let i = 0; i < 4; i++) part2 += chars[Math.floor(Math.random() * chars.length)];
+        return `${part1}-${part2}`;
+      }
+
       /* ============================ multiplayer webSocket avançado ============================ */
       const MP = {
         enabled: false,
-        room: "sala-1",
+        netId: "p_" + Math.random().toString(36).slice(2, 8),
+        room: generateRoomCode(),
         nick: "Jogador",
         wsUrl: "",
-        status: "offline", // offline | connecting | connected | reconnecting | local
+        status: "offline",
         bc: null,
         ws: null,
         queue: [],
@@ -989,10 +962,10 @@
         el.style.display = "block";
         const countPeers = MP.peers.size + 1;
         const label = {
-          connected: `WS Conectado · Sala "${MP.room}" · ${countPeers} jogador(es)`,
-          connecting: `WS Conectando · Sala "${MP.room}"...`,
-          reconnecting: `WS Reconectando (#${MP.reconnectAttempts}) · Sala "${MP.room}"`,
-          local: `Sala Local (Aba/Navegador) "${MP.room}" · ${countPeers} jogador(es)`,
+          connected: `WS Conectado · Código ${MP.room} · ${countPeers} jogador(es)`,
+          connecting: `WS Conectando · Código ${MP.room}...`,
+          reconnecting: `WS Reconectando (#${MP.reconnectAttempts}) · Código ${MP.room}`,
+          local: `Sala Local · Código ${MP.room} · ${countPeers} jogador(es)`,
           offline: "Offline",
         }[MP.status] || MP.status;
         el.textContent = label;
@@ -1034,17 +1007,14 @@
 
       function flushMpQueue() {
         if (!MP.ws || MP.ws.readyState !== WebSocket.OPEN || !MP.queue.length) return;
-        while (MP.queue.length) {
-          const item = MP.queue.shift();
-          MP.ws.send(item);
-        }
+        while (MP.queue.length) MP.ws.send(MP.queue.shift());
       }
 
       function sendMp(pkt) {
         if (!MP.enabled) return;
         const raw = JSON.stringify({ ...pkt, from: MP.netId, room: MP.room, ts: Date.now() });
         if (MP.bc) {
-          try { MP.bc.postMessage(raw); } catch (e) { /* ignora */ }
+          try { MP.bc.postMessage(raw); } catch (e) {}
         }
         if (MP.ws && MP.ws.readyState === WebSocket.OPEN) {
           try { MP.ws.send(raw); } catch (e) { MP.queue.push(raw); }
@@ -1132,9 +1102,7 @@
             handleMpPacket(ev.data);
           };
 
-          socket.onerror = () => {
-            // onclose cuidará da reconexão
-          };
+          socket.onerror = () => {};
 
           socket.onclose = () => {
             if (MP.ws !== socket) return;
@@ -1153,11 +1121,13 @@
         }
       }
 
-      function connectMultiplayer(room, nick, wsUrl) {
+      function connectMultiplayer(room, nick, wsUrl, gameMode) {
+        const chosenMode = gameMode === "creative" ? "creative" : "survival";
+        start(chosenMode);
         disconnectMultiplayer();
         MP.enabled = true;
         MP.manualClose = false;
-        MP.room = (room || "sala-1").trim() || "sala-1";
+        MP.room = (room || generateRoomCode()).trim().toUpperCase();
         MP.nick = (nick || ("Jogador_" + MP.netId.slice(-4))).trim() || "Jogador";
         MP.wsUrl = (wsUrl || "").trim();
         MP.queue = [];
@@ -1292,7 +1262,6 @@
         return b;
       }
 
-      /* ============================ malhas ============================ */
       const FC6 = [[[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]]];
       const FN6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
       const SH6 = [.85, .85, 1, .5, .75, .75];
@@ -1371,7 +1340,6 @@
         for (const c of chunks.values()) buildMesh(c);
       }
 
-      /* ============================ luzes (tocha / portal) ============================ */
       function syncLight(x, y, z, old, id) {
         const k = x + "," + y + "," + z;
         const prev = lights.get(k);
@@ -1401,7 +1369,6 @@
         }
       }
 
-      /* ============================ blocos ============================ */
       const markWater = (x, y, z) => { if (isWater(getB(x, y, z))) waterSet.add(x + "," + y + "," + z); };
 
       function setBlk(x, y, z, id) {
@@ -1494,7 +1461,6 @@
         }
       }
 
-      /* ============================ drops ============================ */
       function createDropMesh(id) {
         const g = new THREE.Group();
         if (B[id] && B[id].f) {
@@ -1558,7 +1524,6 @@
         }
       }
 
-      /* ============================ mobs ============================ */
       function makeAnimal(kind) {
         const [bc, hc] = MOB_DEF[kind].colors;
         const M = (c) => new THREE.MeshBasicMaterial({ color: c });
@@ -1689,7 +1654,6 @@
         }
       }
 
-      /* ============================ dragão (chefe do Fim) ============================ */
       function spawnDragon() {
         if (dim !== "end" || worlds.end.dragonDead) return;
         if (mobs.get("dragon")) return;
@@ -1783,14 +1747,11 @@
         mobs.delete(m.k);
         if (animate) {
           let grp;
-          if (m.kind === "dragon") {
-            grp = makeDragonRig().g;
-          } else if (m.kind === "zombie" || m.kind === "piglin" || m.kind === "enderman") {
+          if (m.kind === "dragon") grp = makeDragonRig().g;
+          else if (m.kind === "zombie" || m.kind === "piglin" || m.kind === "enderman") {
             grp = makeHumanoid(MOB_DEF[m.kind]).g;
             if (MOB_DEF[m.kind].tall) grp.scale.setScalar(1.2);
-          } else {
-            grp = makeAnimal(m.kind).g;
-          }
+          } else grp = makeAnimal(m.kind).g;
           grp.position.set(m.x, m.y, m.z);
           grp.rotation.y = m.r + Math.PI;
           scene.add(grp);
@@ -1915,7 +1876,6 @@
         }
       }
 
-      /* ============================ rig do jogador ============================ */
       let FACE = null, SHIRT_FRONT = null;
       function makeRig() {
         const M = (c) => new THREE.MeshBasicMaterial({ color: c });
@@ -1977,7 +1937,6 @@
       scene.add(localRig.g);
       localRig.g.visible = false;
 
-      /* ============================ jogador ============================ */
       function syncHeld() {
         const s = P.hot[P.sel], id = s ? s.id : 0;
         const blk = !!(B[id] && B[id].f);
@@ -2208,7 +2167,6 @@
       }
       function hidePortal() { $("portalBar").style.display = "none"; }
 
-      /* ============================ dimensões ============================ */
       function setDimVisibility() {
         for (const k of Object.keys(worlds)) {
           const on = k === dim;
@@ -2303,7 +2261,6 @@
         lastLightNight = null;
       }
 
-      /* ============================ céu ============================ */
       function updSky() {
         const D = DIMS[dim];
         if (D.cycle) {
@@ -2332,7 +2289,6 @@
         }
       }
 
-      /* ============================ loop ============================ */
       function update(dt) {
         swingT = Math.max(0, swingT - dt);
         if (dmgFlashT > 0) {
@@ -2507,81 +2463,133 @@
       }
       raf = requestAnimationFrame(frame);
 
-      /* ============================ painéis ============================ */
+      /* ============================ painel multiplayer (modo + código) ============================ */
       function openMpPanel() {
         panelOpen = true;
         panelMode = "mp";
         pickedSlot = null;
         if (document.pointerLockElement) document.exitPointerLock();
         applyUI();
+
+        let selectedMode = mode === "creative" ? "creative" : "survival";
+        let generatedCode = MP.room || generateRoomCode();
+
         const body = $("pbody");
         body.innerHTML = "";
 
         const title = document.createElement("div");
-        title.innerHTML = "<b>Multiplayer · WebSocket</b>";
+        title.innerHTML = "<b>Multiplayer · Escolha o Modo e o Código</b>";
         body.appendChild(title);
 
+        const lMode = document.createElement("div");
+        lMode.style.cssText = "font-size:11px;margin-top:8px";
+        lMode.textContent = "1. Tipo da partida:";
+        body.appendChild(lMode);
+
+        const modeRow = document.createElement("div");
+        modeRow.className = "modeChoiceRow";
+
+        const btnSurv = document.createElement("button");
+        btnSurv.type = "button";
+        btnSurv.className = "modeChoiceBtn" + (selectedMode === "survival" ? " activeMode" : "");
+        btnSurv.textContent = "Sobrevivência";
+
+        const btnCrea = document.createElement("button");
+        btnCrea.type = "button";
+        btnCrea.className = "modeChoiceBtn" + (selectedMode === "creative" ? " activeMode" : "");
+        btnCrea.textContent = "Criativo";
+
+        btnSurv.onclick = () => {
+          selectedMode = "survival";
+          btnSurv.classList.add("activeMode");
+          btnCrea.classList.remove("activeMode");
+        };
+        btnCrea.onclick = () => {
+          selectedMode = "creative";
+          btnCrea.classList.add("activeMode");
+          btnSurv.classList.remove("activeMode");
+        };
+        modeRow.append(btnSurv, btnCrea);
+        body.appendChild(modeRow);
+
+        const lCode = document.createElement("div");
+        lCode.style.cssText = "font-size:11px";
+        lCode.textContent = "2. Código da sala (gerado automaticamente ou editável):";
+        body.appendChild(lCode);
+
+        const codeBox = document.createElement("div");
+        codeBox.className = "codeBox";
+        const codeSpan = document.createElement("span");
+        codeSpan.textContent = generatedCode;
+        const btnGen = document.createElement("button");
+        btnGen.type = "button";
+        btnGen.textContent = "Gerar novo";
+        const btnCopy = document.createElement("button");
+        btnCopy.type = "button";
+        btnCopy.textContent = "Copiar";
+        codeBox.append(codeSpan, btnGen, btnCopy);
+        body.appendChild(codeBox);
+
+        const inRoom = document.createElement("input");
+        inRoom.value = generatedCode;
+        inRoom.placeholder = "Digite ou cole um código de sala";
+        inRoom.oninput = () => {
+          generatedCode = inRoom.value.trim().toUpperCase();
+          codeSpan.textContent = generatedCode || "----";
+        };
+        btnGen.onclick = () => {
+          generatedCode = generateRoomCode();
+          inRoom.value = generatedCode;
+          codeSpan.textContent = generatedCode;
+        };
+        btnCopy.onclick = () => {
+          const val = (inRoom.value || generatedCode).trim();
+          if (navigator.clipboard && val) navigator.clipboard.writeText(val).catch(() => {});
+          btnCopy.textContent = "Copiado!";
+          setTimeout(() => { btnCopy.textContent = "Copiar"; }, 1200);
+        };
+        body.appendChild(inRoom);
+
         const lNick = document.createElement("div");
-        lNick.style.cssText = "font-size:11px;margin-top:8px";
+        lNick.style.cssText = "font-size:11px";
         lNick.textContent = "Seu nome:";
         const inNick = document.createElement("input");
         inNick.value = MP.nick;
 
-        const lRoom = document.createElement("div");
-        lRoom.style.cssText = "font-size:11px";
-        lRoom.textContent = "Sala:";
-        const inRoom = document.createElement("input");
-        inRoom.value = MP.room;
-
         const lWs = document.createElement("div");
         lWs.style.cssText = "font-size:11px";
-        lWs.textContent = "URL WebSocket (opcional, ex.: ws://localhost:8080):";
+        lWs.textContent = "Servidor WebSocket (opcional, vazio = mesma aba/navegador):";
         const inWs = document.createElement("input");
-        inWs.placeholder = "Vazio = mesma aba/navegador";
+        inWs.placeholder = "Ex.: ws://localhost:8080";
         inWs.value = MP.wsUrl;
 
-        body.append(lNick, inNick, lRoom, inRoom, lWs, inWs);
+        body.append(lNick, inNick, lWs, inWs);
 
-        const btnConn = document.createElement("button");
-        btnConn.textContent = "Entrar na sala";
-        btnConn.onclick = () => {
-          const wasPlaying = playing;
-          if (!wasPlaying) start("survival");
-          connectMultiplayer(inRoom.value, inNick.value, inWs.value);
+        const btnStartMp = document.createElement("button");
+        btnStartMp.textContent = "Confirmar e Iniciar Multiplayer";
+        btnStartMp.onclick = () => {
+          const code = (inRoom.value || generatedCode || generateRoomCode()).trim().toUpperCase();
+          connectMultiplayer(code, inNick.value, inWs.value, selectedMode);
           closePanel();
-          msg(`Sala "${MP.room}" conectada (${MP.status})`);
+          msg(`Multiplayer (${selectedMode === "creative" ? "Criativo" : "Sobrevivência"}) · Código: ${code}`);
         };
-        body.appendChild(btnConn);
+        body.appendChild(btnStartMp);
 
         if (MP.enabled) {
-          const lChat = document.createElement("div");
-          lChat.style.cssText = "font-size:11px;margin-top:6px";
-          lChat.textContent = "Enviar mensagem rápida na sala:";
-          const inChat = document.createElement("input");
-          inChat.placeholder = "Digite e clique em Enviar...";
-          const btnChat = document.createElement("button");
-          btnChat.textContent = "Enviar mensagem";
-          btnChat.onclick = () => {
-            const txt = inChat.value.trim();
-            if (!txt) return;
-            sendMp({ type: "chat", nick: MP.nick, text: txt });
-            msg(`[${MP.nick}]: ${txt}`);
-            inChat.value = "";
-          };
-
           const btnDisc = document.createElement("button");
           btnDisc.textContent = "Desconectar multiplayer";
           btnDisc.onclick = () => {
             disconnectMultiplayer();
             openMpPanel();
           };
-          body.append(lChat, inChat, btnChat, btnDisc);
+          body.appendChild(btnDisc);
         }
 
         const cb = document.createElement("button");
         cb.textContent = "Fechar (Esc)";
         cb.onclick = () => closePanel();
         body.appendChild(cb);
+
         $("panel").style.display = "flex";
       }
 
@@ -2694,7 +2702,6 @@
         buildPanel();
       }
 
-      /* ============================ início ============================ */
       function start(m) {
         mode = m;
         resetWorld();
@@ -2739,7 +2746,6 @@
         $("deviceGate").style.display = "flex";
       }
 
-      /* ============================ eventos ============================ */
       const onClick = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
       onClick("btnPc", () => chooseDevice("pc"));
       onClick("btnMobile", () => chooseDevice("mobile"));
@@ -2788,7 +2794,7 @@
       window.addEventListener("wheel", onWheel);
 
       const onKeyDown = (e) => {
-        if (!playing) return;
+        if (!playing && !panelOpen) return;
         const activeTag = document.activeElement && document.activeElement.tagName;
         if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
           if (e.key === "Escape") { e.preventDefault(); closePanel(); }
@@ -2803,6 +2809,7 @@
           if (closes) closePanel();
           return;
         }
+        if (!playing) return;
         if (k === "control" && first && !P.dead && deviceType === "pc") {
           pcSprintToggle = !pcSprintToggle;
           msg(pcSprintToggle ? "Correndo (Ctrl de novo para parar)" : "Correr desativado");
@@ -2911,7 +2918,6 @@
       const onBeforeUnload = () => disconnectMultiplayer();
       window.addEventListener("beforeunload", onBeforeUnload);
 
-      // API de depuração (usada para testes automatizados)
       window.__mc = {
         travel: (d) => goTo(d, Math.floor(P.x), Math.floor(P.z), true),
         state: () => ({ dim, mode, playing, x: P.x, y: P.y, z: P.z, hp: P.hp, hot: P.hot.map((s) => s && s.id) }),
